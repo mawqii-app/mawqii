@@ -1,0 +1,34 @@
+name: keep-supabase-awake
+
+# مشروع Supabase المجاني بيوقف بعد أسبوع من غير استخدام.
+# الـworkflow ده بيضرب endpoint خفيف مرة كل يوم، فالمشروع بيفضل صاحي.
+on:
+  schedule:
+    - cron: '23 2 * * *'   # 02:23 UTC = 04:23 صباحًا بتوقيت القاهرة
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Supabase
+        env:
+          SUPABASE_URL: https://gacosfygxsowlrwpvpjg.supabase.co
+          SUPABASE_KEY: sb_publishable_RuiAjxgTGKtybWLxbUTACg_0nxqD_Ph
+        run: |
+          set -u
+          code=$(curl -sS -m 20 -o /tmp/health.txt -w "%{http_code}" \
+            -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/auth/v1/health" || echo 000)
+          echo "auth health -> HTTP $code"
+          cat /tmp/health.txt; echo
+          rest=$(curl -sS -m 20 -o /tmp/rest.txt -w "%{http_code}" \
+            -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1" || echo 000)
+          echo "rest -> HTTP $rest"
+          cat /tmp/rest.txt; echo
+          # أي رد من السيرفر (2xx/3xx/4xx) معناه المشروع صاحي. الفشل بس لو 5xx أو مفيش رد.
+          case "$code" in 2*|3*|4*) exit 0;; esac
+          case "$rest" in 2*|3*|4*) exit 0;; esac
+          echo "Supabase didn't answer"; exit 1
