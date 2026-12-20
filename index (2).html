@@ -1,0 +1,1248 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>موقعي — إدارة مواقع الإنشاءات</title>
+<meta name="description" content="تطبيق مجاني لإدارة مواقع الإنشاءات: مصاريف، مستخلصات، حصر، سناج، صور، وتقرير واتساب.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d4f4a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f2f4f3; --card:#ffffff; --ink:#12211f; --muted:#64756f; --line:#e3e8e6;
+  --brand:#0d4f4a; --brand-2:#0f766e; --accent:#b45309; --accent-bg:#fef3e2;
+  --ok:#15803d; --ok-bg:#e8f5ec; --bad:#b91c1c; --bad-bg:#fdeaea;
+  --r:14px; --shadow:0 1px 2px rgba(16,40,36,.06),0 6px 18px rgba(16,40,36,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); font-size:15px; line-height:1.55;
+  font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic",system-ui,-apple-system,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+a{color:var(--brand-2);text-decoration:none}
+h1,h2,h3{margin:0;line-height:1.3}
+h1{font-size:20px}h2{font-size:17px}h3{font-size:15px}
+.shell{max-width:820px;margin:0 auto;padding:0 14px 96px}
+.topbar{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}
+.topbar .brand{font-weight:700;font-size:16px;letter-spacing:.2px}
+.topbar .who{margin-inline-start:auto;font-size:12px;opacity:.85;text-align:left}
+.topbar a,.topbar button{color:#fff;background:transparent;border:0;font:inherit;font-size:12px;opacity:.9;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);margin:12px 0}
+.card.tight{padding:0;overflow:hidden}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.xs{font-size:11.5px}
+.row{display:flex;align-items:center;gap:10px}
+.row.between{justify-content:space-between}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px}
+.stat .k{font-size:11.5px;color:var(--muted)}
+.stat .v{font-size:17px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+.btn.block{width:100%}
+.btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--line)}
+.btn.wa{background:#1f8a4c}
+.btn.sm{padding:8px 12px;min-height:36px;font-size:13px;border-radius:9px}
+.btn.danger{background:var(--bad-bg);color:var(--bad);border:1px solid #f3c9c9}
+.btn[disabled]{opacity:.55;pointer-events:none}
+label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:74px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd9d5;border-color:var(--brand-2)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 0}
+.tab{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tab .ic{display:none}
+.ic{display:inline-flex}
+.ic svg,.fabbar span svg{width:15px;height:15px}
+.fabbar span svg{width:21px;height:21px;display:block;margin:0 auto 2px}
+.backlink{font-size:12.5px;color:var(--muted);display:inline-block;margin:14px 0 2px}
+.notice a{white-space:nowrap}
+h1,h2,h3{overflow-wrap:break-word}
+.list{list-style:none;margin:0;padding:0}
+.item{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:flex-start}
+.item:last-child{border-bottom:0}
+.item .grow{flex:1;min-width:0}
+.item .t{font-weight:600;font-size:14px}
+.item .s{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.amount{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+.badge.open{background:var(--accent-bg);color:var(--accent)}
+.badge.closed{background:var(--ok-bg);color:var(--ok)}
+.badge.draft{background:#eef1f0;color:var(--muted)}
+.badge.approved{background:#e6f0fe;color:#1d4ed8}
+.badge.paid{background:var(--ok-bg);color:var(--ok)}
+.pill{font-size:11.5px;color:var(--muted)}
+.empty{text-align:center;padding:26px 12px;color:var(--muted);font-size:13px}
+.thumb{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eef1f0;flex:0 0 auto;border:1px solid var(--line)}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.gallery figure{margin:0;background:#eef1f0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.gallery img{width:100%;height:120px;object-fit:cover;display:block}
+.gallery figcaption{font-size:11.5px;padding:5px 8px;color:var(--muted);background:#fff}
+.bar{height:8px;border-radius:999px;background:#e6ebe9;overflow:hidden;margin-top:8px}
+.bar > i{display:block;height:100%;background:var(--brand-2)}
+pre.report{white-space:pre-wrap;word-break:break-word;background:#0f1720;color:#e8f0ee;padding:12px;border-radius:12px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace;max-height:340px;overflow:auto}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:88vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,25,22,.45)}
+dialog .dh{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
+dialog .dh h2{flex:1}
+dialog .db{padding:14px 16px 20px;overflow:auto;max-height:calc(88vh - 120px)}
+dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-start;background:#fff;position:sticky;bottom:0}
+.x{background:transparent;border:0;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 8px}
+.notice{background:var(--accent-bg);border:1px solid #f2ddba;color:#7c4a07;padding:10px 12px;border-radius:12px;font-size:12.5px;margin:12px 0}
+.notice.ok{background:var(--ok-bg);border-color:#cbe7d4;color:#14532d}
+.notice.bad{background:var(--bad-bg);border-color:#f3c9c9;color:#7f1d1d}
+.fabbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:30}
+.fabbar a{flex:1;text-align:center;font-size:11px;color:var(--muted);padding:6px 2px;border-radius:10px}
+.fabbar a.on{color:var(--brand);font-weight:700;background:#eef4f3}
+.fabbar span{display:block;font-size:17px;line-height:1.2}
+.certline{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.certline:last-child{border-bottom:0}
+.certline b{font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;padding-top:8px;font-weight:700}
+.center{text-align:center}
+.hide{display:none!important}
+@media (min-width:640px){
+  .tabs{grid-template-columns:repeat(8,1fr)}
+  .tab .ic{display:inline-flex}
+  .tab{font-size:12.5px}
+  .gallery{grid-template-columns:repeat(3,1fr)}
+  .gallery img{height:150px}
+  .fabbar{display:none}
+  .shell{padding-bottom:40px}
+  h1{font-size:23px}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">موقعي</span>
+  <span class="who" id="who"></span>
+</div>
+<div class="shell" id="app"></div>
+<div class="fabbar" id="fabbar"></div>
+<dialog id="sheet">
+  <div class="dh"><h2 id="sheet-title">—</h2><button class="x" data-act="close-sheet" aria-label="قفل">×</button></div>
+  <div class="db" id="sheet-body"></div>
+  <div class="df" id="sheet-foot"></div>
+</dialog>
+<script>
+/* =========================================================
+   موقعي — تطبيق إدارة مواقع الإنشاءات
+   صفحة واحدة، بدون أي مكتبات خارجية. البيانات على Supabase.
+   ========================================================= */
+'use strict';
+
+/* ---------- أدوات صغيرة ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const uid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(36).slice(2, 8));
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const dfmt = (d) => (d ? String(d).slice(0, 10) : '');
+const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+
+/* ---------- الإعدادات (Supabase) ---------- */
+const BUILTIN = { url: 'https://gacosfygxsowlrwpvpjg.supabase.co', key: 'sb_publishable_RuiAjxgTGKtybWLxbUTACg_0nxqD_Ph' };
+function readCfg() {
+  try {
+    const o = JSON.parse(localStorage.getItem('civ_cfg') || 'null');
+    if (o && o.url && o.key) return { url: o.url.trim().replace(/\/+$/, ''), key: o.key.trim() };
+  } catch (e) {}
+  const u = (BUILTIN.url || '').replace(/\/+$/, '');
+  return { url: u.indexOf('__') === 0 ? '' : u, key: (BUILTIN.key || '').indexOf('__') === 0 ? '' : BUILTIN.key };
+}
+let CFG = readCfg();
+const cloudOn = () => !!(CFG.url && CFG.key);
+
+/* ---------- ترجمة أخطاء Supabase للعربي ---------- */
+const ERR_AR = [
+  [/invalid login credentials/i, 'الإيميل أو الباسورد غلط'],
+  [/email not confirmed/i, 'لازم تأكد الإيميل الأول'],
+  [/user already registered|already been registered|email exists/i, 'الإيميل ده متسجل قبل كده، جرّب تسجّل دخول'],
+  [/password should be at least (\d+) characters|password is too short/i, 'الباسورد قصير، لازم $1 حروف على الأقل'],
+  [/weak.?password|password is too weak/i, 'الباسورد ضعيف، اختار باسورد أقوى'],
+  [/rate limit|too many requests|only request this after|for security purposes|email sending limit/i, 'محاولات كتير في وقت قصير، استنى شوية وجرّب تاني'],
+  [/unable to validate email|invalid email|invalid format/i, 'صيغة الإيميل غلط'],
+  [/signups? not allowed|signup is disabled|signups not allowed for this instance/i, 'التسجيل مقفول حاليًا'],
+  [/email address not authorized/i, 'الإيميل ده مش مسموح'],
+  [/user not found/i, 'مفيش حساب بالإيميل ده'],
+  [/jwt expired|invalid claim|invalid token|token has expired/i, 'انتهت الجلسة، سجّل دخول تاني'],
+  [/failed to fetch|networkerror|load failed|network request failed/i, 'مفيش اتصال بالسيرفر، اتأكد من النت وجرّب تاني'],
+  [/row-level security|permission denied|insufficient privilege/i, 'مش مسموح لك بالإجراء ده'],
+  [/duplicate key|already exists/i, 'البيانات دي موجودة بالفعل'],
+  [/database error saving new user/i, 'حصلت مشكلة في إنشاء الحساب، جرّب تاني'],
+  [/database error/i, 'حصلت مشكلة في قاعدة البيانات، جرّب تاني']
+];
+function arErr(msg, status) {
+  const s = String(msg || '');
+  for (const pair of ERR_AR) {
+    const m = s.match(pair[0]);
+    if (m) return pair[1].replace('$1', m[1] || '');
+  }
+  if (!s) return status ? ('حصل خطأ (' + status + ')، جرّب تاني') : 'حصل خطأ، جرّب تاني';
+  return /[\u0600-\u06FF]/.test(s) ? s : ('حصل خطأ: ' + s);
+}
+
+/* ---------- عميل Supabase (REST مباشر) ---------- */
+async function sbFetch(path, opt) {
+  opt = opt || {};
+  const h = { apikey: CFG.key };
+  if (opt.token) h.Authorization = 'Bearer ' + opt.token;
+  let body = opt.body;
+  if (body != null && !(body instanceof FormData) && !(body instanceof Blob)) {
+    h['Content-Type'] = 'application/json';
+    body = JSON.stringify(body);
+  }
+  const res = await fetch(CFG.url + path, { method: opt.method || 'GET', headers: Object.assign(h, opt.headers || {}), body: body });
+  const txt = await res.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+  if (!res.ok) {
+    const raw = (data && (data.message || data.error_description || data.msg || data.error || data.hint)) || '';
+    const err = new Error(arErr(raw, res.status)); err.status = res.status; err.data = data; throw err;
+  }
+  return data;
+}
+
+const Auth = {
+  session: null,
+  load() { try { this.session = JSON.parse(localStorage.getItem('civ_session') || 'null'); } catch (e) { this.session = null; } },
+  save(s) { this.session = s; try { s ? localStorage.setItem('civ_session', JSON.stringify(s)) : localStorage.removeItem('civ_session'); } catch (e) {} },
+  async signUp(email, password, name, role) {
+    const d = await sbFetch('/auth/v1/signup', { method: 'POST', body: { email: email, password: password, data: { full_name: name, role: role } } });
+    if (d && d.access_token) this.save({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, expires_at: Date.now() + (d.expires_in || 3600) * 1000 });
+    return d;
+  },
+  async signIn(email, password) {
+    const d = await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: password } });
+    this.save({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, expires_at: Date.now() + (d.expires_in || 3600) * 1000 });
+    return d;
+  },
+  async refresh() {
+    if (!this.session || !this.session.refresh_token) throw new Error('انتهت الجلسة، سجّل دخول تاني');
+    const d = await sbFetch('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: this.session.refresh_token } });
+    this.save({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user || this.session.user, expires_at: Date.now() + (d.expires_in || 3600) * 1000 });
+  },
+  async token() {
+    if (!this.session) throw new Error('مش مسجل دخول');
+    if (this.session.expires_at && Date.now() > this.session.expires_at - 60000) await this.refresh();
+    return this.session.access_token;
+  },
+  async signOut() {
+    try { if (this.session) await sbFetch('/auth/v1/logout', { method: 'POST', token: this.session.access_token }); } catch (e) {}
+    this.save(null);
+  }
+};
+
+const API = {
+  async rest(path, opt) {
+    opt = opt || {};
+    const token = await Auth.token();
+    try { return await sbFetch(path, Object.assign({}, opt, { token: token })); }
+    catch (e) {
+      if (e.status === 401) { await Auth.refresh(); return sbFetch(path, Object.assign({}, opt, { token: Auth.session.access_token })); }
+      throw e;
+    }
+  },
+  get(table, q) { return this.rest('/rest/v1/' + table + (q ? '?' + q : '')); },
+  post(table, row) { return this.rest('/rest/v1/' + table, { method: 'POST', body: row, headers: { Prefer: 'return=representation' } }); },
+  patch(table, q, row) { return this.rest('/rest/v1/' + table + '?' + q, { method: 'PATCH', body: row, headers: { Prefer: 'return=representation' } }); },
+  del(table, q) { return this.rest('/rest/v1/' + table + '?' + q, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); },
+  rpc(name, args) { return this.rest('/rest/v1/rpc/' + name, { method: 'POST', body: args || {} }); },
+  async upload(bucket, path, file) {
+    const token = await Auth.token();
+    const res = await fetch(CFG.url + '/storage/v1/object/' + bucket + '/' + path, {
+      method: 'POST',
+      headers: { apikey: CFG.key, Authorization: 'Bearer ' + token, 'x-upsert': 'true', 'cache-control': '3600' },
+      body: file
+    });
+    const t = await res.text();
+    if (!res.ok) { let m = t; try { m = JSON.parse(t).message || t; } catch (e) {} throw new Error('فشل رفع الصورة: ' + m); }
+    return path;
+  },
+  async signed(path, secs) {
+    const d = await this.rest('/storage/v1/object/sign/site-media/' + path, { method: 'POST', body: { expiresIn: secs || 3600 } });
+    return CFG.url + '/storage/v1' + d.signedURL;
+  }
+};
+
+/* ---------- حالة التطبيق ---------- */
+const state = {
+  session: null, profile: null, projects: [], project: null, role: null,
+  data: { expenses: [], certs: [], boq: [], snags: [], photos: [], members: [] },
+  tab: 'dash', loading: false, err: '', mediaCache: {}
+};
+const PERM = {
+  office:     { finance: 1, members: 1, expenses: 1, certs: 1, boq: 1, snags: 1, photos: 1, editProject: 1, del: 1 },
+  engineer:   { finance: 1, members: 0, expenses: 1, certs: 1, boq: 1, snags: 1, photos: 1, editProject: 1, del: 1 },
+  client:     { finance: 1, members: 0, expenses: 1, certs: 1, boq: 1, snags: 1, photos: 1, editProject: 0, del: 0 },
+  contractor: { finance: 0, members: 0, expenses: 0, certs: 1, boq: 1, snags: 1, photos: 1, editProject: 0, del: 0 }
+};
+const ROLE_AR = { office: 'مكتب فني', engineer: 'مهندس', client: 'عميل', contractor: 'مقاول' };
+const CUR_AR = { EGP: 'ج.م', USD: '$', SAR: 'ر.س', AED: 'د.إ', KWD: 'د.ك' };
+const curLabel = (c) => CUR_AR[c || 'EGP'] || c || 'ج.م';
+const cur = () => curLabel(state.project && state.project.currency);
+const can = (k) => !!(PERM[state.role] && PERM[state.role][k]);
+
+/* ---------- تنقّل ---------- */
+function go(hash) { location.hash = hash; }
+window.addEventListener('hashchange', render);
+/* =========================================================
+   طبقة البيانات: نسختين بنفس الواجهة
+   cloud  = Supabase (الوضع الحقيقي، متعدد المستخدمين)
+   local  = تخزين على الجهاز (وضع تجربة فوري بدون أي إعداد)
+   ========================================================= */
+
+const cloud = {
+  async me() {
+    const r = await API.get('profiles', 'select=*&id=eq.' + Auth.session.user.id);
+    return r && r[0] ? r[0] : { id: Auth.session.user.id, email: Auth.session.user.email, full_name: Auth.session.user.email, role: 'engineer' };
+  },
+  async projects() { return API.get('projects', 'select=*&order=created_at.desc'); },
+  async createProject(o) { return API.rpc('create_project', { p_name: o.name, p_location: o.location || '', p_budget: num(o.budget) }); },
+  async updateProject(id, p) { return API.patch('projects', 'id=eq.' + id, p); },
+  async deleteProject(id) { return API.del('projects', 'id=eq.' + id); },
+  async members(pid) {
+    const r = await API.get('project_members', 'select=user_id,role,profiles(full_name,email)&project_id=eq.' + pid);
+    return (r || []).map(m => ({ user_id: m.user_id, role: m.role, full_name: (m.profiles && m.profiles.full_name) || '', email: (m.profiles && m.profiles.email) || '' }));
+  },
+  async addMember(pid, email, role) { return API.rpc('add_project_member', { p_project: pid, p_email: email, p_role: role }); },
+  async removeMember(pid, userId) { return API.del('project_members', 'project_id=eq.' + pid + '&user_id=eq.' + userId); },
+
+  async expenses(pid) { return API.get('expenses', 'select=*&project_id=eq.' + pid + '&order=spent_on.desc,created_at.desc'); },
+  async addExpense(o) { return API.post('expenses', o); },
+  async delExpense(id) { return API.del('expenses', 'id=eq.' + id); },
+
+  async certs(pid) { return API.get('payment_certs', 'select=*&project_id=eq.' + pid + '&order=created_at.desc'); },
+  async addCert(o) { return API.post('payment_certs', o); },
+  async delCert(id) { return API.del('payment_certs', 'id=eq.' + id); },
+
+  async boq(pid) { return API.get('boq_items', 'select=*&project_id=eq.' + pid + '&order=created_at.asc'); },
+  async addBoq(o) { return API.post('boq_items', o); },
+  async delBoq(id) { return API.del('boq_items', 'id=eq.' + id); },
+
+  async snags(pid) { return API.get('snags', 'select=*&project_id=eq.' + pid + '&order=created_at.desc'); },
+  async addSnag(o) { return API.post('snags', o); },
+  async setSnag(id, status) { return API.patch('snags', 'id=eq.' + id, { status: status, closed_at: status === 'closed' ? new Date().toISOString() : null }); },
+  async delSnag(id) { return API.del('snags', 'id=eq.' + id); },
+
+  async photos(pid) { return API.get('site_photos', 'select=*&project_id=eq.' + pid + '&order=taken_on.desc,created_at.desc'); },
+  async addPhoto(o) { return API.post('site_photos', o); },
+  async delPhoto(id) { return API.del('site_photos', 'id=eq.' + id); },
+
+  async upload(pid, kind, file) {
+    const path = pid + '/' + kind + '/' + uid() + '.jpg';
+    await API.upload('site-media', path, file);
+    return path;
+  },
+  async mediaUrl(path) {
+    if (!path) return '';
+    if (state.mediaCache[path]) return state.mediaCache[path];
+    const u = await API.signed(path, 3600);
+    state.mediaCache[path] = u;
+    return u;
+  }
+};
+
+/* ---------- النسخة المحلية ---------- */
+const local = {
+  KEY: 'civ_local_db',
+  read() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) {}
+    if (!d) { d = { users: {}, session: null, projects: [], members: [], expenses: [], certs: [], boq: [], snags: [], photos: [] }; }
+    return d;
+  },
+  write(d) { try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { toast('مساحة التخزين على الجهاز امتلت'); } },
+  async me() { const d = this.read(); return d.session ? d.users[d.session] || null : null; },
+  async projects() { return this.read().projects.slice().sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')); },
+  async createProject(o) {
+    const d = this.read(); const id = uid();
+    d.projects.push({ id: id, name: o.name, location: o.location || '', budget: num(o.budget), currency: 'EGP', owner_id: d.session, created_at: new Date().toISOString() });
+    d.members.push({ project_id: id, user_id: d.session, role: 'office' });
+    this.write(d); return id;
+  },
+  async updateProject(id, p) { const d = this.read(); const x = d.projects.find(p2 => p2.id === id); if (x) Object.assign(x, p); this.write(d); },
+  async deleteProject(id) {
+    const d = this.read();
+    d.projects = d.projects.filter(p => p.id !== id);
+    ['members', 'expenses', 'certs', 'boq', 'snags', 'photos'].forEach(k => { d[k] = d[k].filter(r => r.project_id !== id); });
+    this.write(d);
+  },
+  async members(pid) {
+    const d = this.read();
+    return d.members.filter(m => m.project_id === pid).map(m => { const u = d.users[m.user_id] || {}; return { user_id: m.user_id, role: m.role, full_name: u.full_name || '', email: u.email || '' }; });
+  },
+  async addMember(pid, email, role) {
+    const d = this.read();
+    const entry = Object.entries(d.users).find(([id, u]) => (u.email || '').toLowerCase() === email.trim().toLowerCase());
+    if (!entry) throw new Error('مفيش حساب مسجل بالإيميل ده على الجهاز. (في وضع التجربة الأعضاء لازم يكونوا مسجلين على نفس المتصفح)');
+    if (d.members.some(m => m.project_id === pid && m.user_id === entry[0])) throw new Error('العضو ده موجود بالفعل');
+    d.members.push({ project_id: pid, user_id: entry[0], role: role }); this.write(d);
+    return entry[1].full_name || email;
+  },
+  async removeMember(pid, userId) { const d = this.read(); d.members = d.members.filter(m => !(m.project_id === pid && m.user_id === userId)); this.write(d); },
+
+  _list(kind, pid) { return this.read()[kind].filter(r => r.project_id === pid).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))); },
+  _add(kind, row) { const d = this.read(); row.id = uid(); row.created_at = new Date().toISOString(); d[kind].push(row); this.write(d); return row; },
+  _del(kind, id) { const d = this.read(); d[kind] = d[kind].filter(r => r.id !== id); this.write(d); },
+
+  async expenses(pid) { return this._list('expenses', pid); },
+  async addExpense(o) { return this._add('expenses', o); },
+  async delExpense(id) { return this._del('expenses', id); },
+  async certs(pid) { return this._list('certs', pid); },
+  async addCert(o) { return this._add('certs', o); },
+  async delCert(id) { return this._del('certs', id); },
+  async boq(pid) { return this._list('boq', pid).reverse(); },
+  async addBoq(o) { return this._add('boq', o); },
+  async delBoq(id) { return this._del('boq', id); },
+  async snags(pid) { return this._list('snags', pid); },
+  async addSnag(o) { return this._add('snags', o); },
+  async setSnag(id, status) { const d = this.read(); const s = d.snags.find(x => x.id === id); if (s) { s.status = status; s.closed_at = status === 'closed' ? new Date().toISOString() : null; } this.write(d); },
+  async delSnag(id) { return this._del('snags', id); },
+  async photos(pid) { return this._list('photos', pid); },
+  async addPhoto(o) { return this._add('photos', o); },
+  async delPhoto(id) { return this._del('photos', id); },
+  async upload(pid, kind, file) {
+    // في الوضع المحلي بنحول الصورة المضغوطة لنص ونحفظها على الجهاز
+    return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+  },
+  async mediaUrl(path) { return path || ''; }
+};
+
+const S = () => (cloudOn() ? cloud : local);
+
+/* ---------- الدخول ---------- */
+async function doSignIn(email, password) {
+  if (cloudOn()) { await Auth.signIn(email, password); }
+  else {
+    const d = local.read();
+    const entry = Object.entries(d.users).find(([id, u]) => (u.email || '').toLowerCase() === email.trim().toLowerCase());
+    if (!entry) throw new Error('مفيش حساب بالإيميل ده. اضغط "حساب جديد".');
+    if (entry[1].password !== password) throw new Error('الباسورد غلط');
+    d.session = entry[0]; local.write(d);
+  }
+  await boot();
+}
+async function doSignUp(email, password, name, role) {
+  if (password.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
+  if (!name.trim()) throw new Error('اكتب اسمك');
+  if (cloudOn()) {
+    const d = await Auth.signUp(email, password, name, role);
+    if (!d || !d.access_token) { await Auth.signIn(email, password); }
+  } else {
+    const d = local.read();
+    if (Object.values(d.users).some(u => (u.email || '').toLowerCase() === email.trim().toLowerCase())) throw new Error('الإيميل ده مسجل بالفعل');
+    const id = uid();
+    d.users[id] = { id: id, email: email.trim(), password: password, full_name: name.trim(), role: role };
+    d.session = id; local.write(d);
+  }
+  await boot();
+}
+async function doSignOut() {
+  if (cloudOn()) await Auth.signOut();
+  else { const d = local.read(); d.session = null; local.write(d); }
+  state.session = null; state.profile = null; state.projects = []; state.project = null;
+  go('#/login'); render();
+}
+/* =========================================================
+   واجهة المستخدم
+   ========================================================= */
+
+let sheetSubmit = null;
+function openSheet(title, body, foot) {
+  $('#sheet-title').textContent = title;
+  $('#sheet-body').innerHTML = body;
+  const f0 = $('#sheet-form'); if (f0) f0.setAttribute('novalidate', '');
+  $('#sheet-foot').innerHTML = foot || '<button type="submit" form="sheet-form" class="btn">حفظ</button><button type="button" class="btn ghost" data-act="close-sheet">إلغاء</button>';
+  const d = $('#sheet');
+  if (!d.open) d.showModal();
+}
+function closeSheet() { const d = $('#sheet'); if (d.open) d.close(); sheetSubmit = null; }
+
+function toast(msg, kind) {
+  let t = $('#toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.className = 'toast ' + (kind || '');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:80px;z-index:99;max-width:90vw;background:' +
+    (kind === 'bad' ? '#7f1d1d' : '#12211f') + ';color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(() => { t.style.display = 'none'; }, 3800);
+  t.style.display = 'block';
+}
+
+/* ضغط الصور قبل الرفع: أقل من 300 كيلوبايت */
+async function compressImage(file, maxBytes, maxDim) {
+  maxBytes = maxBytes || 300 * 1024;
+  maxDim = maxDim || 1600;
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch (e) {
+    bmp = await new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = URL.createObjectURL(file); });
+  }
+  const sw = bmp.width || bmp.naturalWidth, sh = bmp.height || bmp.naturalHeight;
+  let scale = Math.min(1, maxDim / Math.max(sw, sh));
+  let w = Math.max(1, Math.round(sw * scale)), h = Math.max(1, Math.round(sh * scale));
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  let q = 0.82, blob = null;
+  for (let i = 0; i < 10; i++) {
+    c.width = w; c.height = h;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bmp, 0, 0, w, h);
+    blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= maxBytes) break;
+    if (q > 0.5) q -= 0.12; else { w = Math.round(w * 0.85); h = Math.round(h * 0.85); }
+  }
+  return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+
+/* ---------- الدخول ---------- */
+let authMode = 'in';
+function viewAuth() {
+  const demo = !cloudOn();
+  return `<div class="card" style="margin-top:26px">
+    <div class="center" style="padding:6px 0 10px">
+      <img src="icon-192.png" alt="" width="56" height="56" style="border-radius:15px;box-shadow:0 6px 16px rgba(13,79,74,.25)">
+      <h1 style="margin-top:6px">موقعي</h1>
+      <div class="muted small">إدارة مواقع الإنشاءات: مصاريف، مستخلصات، حصر، سناج، صور، وتقرير واتساب.</div>
+    </div>
+    ${demo ? `<div class="notice">وضع تجربة محلي: البيانات بتتخزن على الجهاز ده بس ومش بتتشارك. لما تحط مفاتيح Supabase من <a href="#/setup">الإعداد</a> بيشتغل التطبيق بكل حسابات وأعضاء ومشاركة.</div>` : ''}
+    <form data-form="auth">
+      ${authMode === 'up' ? `
+        <label>الاسم</label><input name="name" autocomplete="name" placeholder="م. أحمد">
+        <label>الدور</label>
+        <select name="role">
+          <option value="office">مكتب فني</option><option value="engineer">مهندس</option>
+          <option value="client">عميل</option><option value="contractor">مقاول</option>
+        </select>` : ''}
+      <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
+      <label>الباسورد</label><input name="password" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••" required>
+      <button class="btn block" style="margin-top:14px">${authMode === 'up' ? 'إنشاء حساب' : 'دخول'}</button>
+    </form>
+    <div class="center small" style="margin-top:12px">
+      ${authMode === 'up' ? 'عندك حساب؟' : 'أول مرة؟'} <a href="#" data-act="auth-mode">${authMode === 'up' ? 'سجّل دخول' : 'اعمل حساب جديد'}</a>
+    </div>
+    <div class="center xs muted" style="margin-top:10px"><a href="#/setup">إعداد السحابة (Supabase)</a></div>
+  </div>`;
+}
+
+/* ---------- إعداد السحابة ---------- */
+function viewSetup() {
+  return `<div class="card" style="margin-top:20px">
+    <h1>إعداد السحابة</h1>
+    <p class="muted small">التطبيق بيقرأ المشروع والـ anon key من Supabase. لو فاضي، بيشتغل في وضع تجربة محلي على الجهاز.</p>
+    <form data-form="setup">
+      <label>Project URL</label><input name="url" dir="ltr" placeholder="https://xxxx.supabase.co" value="${esc(CFG.url)}">
+      <label>anon public key</label><input name="key" dir="ltr" placeholder="eyJhbGciOi..." value="${esc(CFG.key)}">
+      <button class="btn block" style="margin-top:14px">حفظ وإعادة تحميل</button>
+    </form>
+    <div class="row" style="margin-top:12px"><a href="#/login" class="btn ghost sm">رجوع</a></div>
+  </div>`;
+}
+
+/* ---------- قائمة المشاريع ---------- */
+function viewProjects() {
+  const p = state.projects || [];
+  return `<div class="row between" style="margin:16px 0 4px">
+    <h1>مشاريعي</h1>
+    <button class="btn sm" data-act="new-project">+ مشروع</button>
+  </div>
+  ${p.length ? `<div class="card tight"><ul class="list">${p.map(x => `
+    <li class="item" data-act="open-project" data-id="${x.id}" style="cursor:pointer">
+      <div class="grow">
+        <div class="t">${esc(x.name)}</div>
+        <div class="s">${esc(x.location || 'بدون موقع')}</div>
+      </div>
+      <div class="amount">${nf(x.budget)} <span class="xs muted">${esc(curLabel(x.currency))}</span></div>
+    </li>`).join('')}</ul></div>` : `<div class="card empty">مفيش مشاريع لسه.<br>اضغط "+ مشروع" وابدأ.</div>`}
+  <div class="notice small">${cloudOn() ? 'لإضافة حد على المشروع: افتح المشروع ← إعدادات ← أعضاء، واكتب إيميله (لازم يكون عامل حساب في التطبيق).' : 'ده وضع تجربة على الجهاز. عشان المشاريع تتشارك مع فريقك، اربط Supabase من <a href="#/setup">الإعداد</a>.'}</div>`;
+}
+
+/* ---------- هيكل المشروع ---------- */
+const ICON = {
+  dash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  expenses: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><circle cx="17" cy="14.5" r="1.4"/></svg>',
+  certs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 2.5h8l4.5 4.5V21.5H6z"/><path d="M14 2.5V7h4.5M9 12h6M9 16h6"/></svg>',
+  boq: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="2.5" y="8" width="19" height="8" rx="1.5" transform="rotate(-8 12 12)"/><path d="M8 9.5v3M12 9v3M16 8.5v3"/></svg>',
+  snags: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3.5 22 20.5H2z"/><path d="M12 9.5v5M12 17.5v.5"/></svg>',
+  photos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 8.5h3l1.6-2.5h8.8L18 8.5h3v11H3z"/><circle cx="12" cy="13.5" r="3.4"/></svg>',
+  report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 15v5h16v-5"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/></svg>'
+};
+const TABS = [
+  ['dash', 'لوحة', ICON.dash], ['expenses', 'مصاريف', ICON.expenses], ['certs', 'مستخلصات', ICON.certs],
+  ['boq', 'حصر', ICON.boq], ['snags', 'سناج', ICON.snags], ['photos', 'صور', ICON.photos],
+  ['report', 'تقرير', ICON.report], ['settings', 'إعدادات', ICON.settings]
+];
+function viewProject() {
+  const p = state.project;
+  if (!p) return '<div class="card empty">المشروع غير موجود</div>';
+  const tabs = TABS.filter(t => (t[0] === 'expenses' ? can('expenses') : true));
+  return `<div style="margin:14px 0 0">
+    <a href="#/projects" class="backlink">→ كل المشاريع</a>
+    <h1>${esc(p.name)}</h1>
+    <div class="muted small">${esc(p.location || '')} · ${esc(ROLE_AR[state.role] || '')}</div>
+    <div class="tabs">${tabs.map(t => `<div class="tab ${state.tab === t[0] ? 'on' : ''}" data-act="tab" data-id="${t[0]}"><i class="ic">${t[2]}</i>${t[1]}</div>`).join('')}</div>
+  </div>
+  <div id="tabbody">${tabBody()}</div>`;
+}
+
+function tabBody() {
+  switch (state.tab) {
+    case 'expenses': return tabExpenses();
+    case 'certs': return tabCerts();
+    case 'boq': return tabBoq();
+    case 'snags': return tabSnags();
+    case 'photos': return tabPhotos();
+    case 'report': return tabReport();
+    case 'settings': return tabSettings();
+    default: return tabDash();
+  }
+}
+
+/* ---------- لوحة ---------- */
+function totals() {
+  const p = state.project || {};
+  const spent = (state.data.expenses || []).reduce((a, e) => a + num(e.amount), 0);
+  const budget = num(p.budget);
+  const openSnags = (state.data.snags || []).filter(s => s.status === 'open').length;
+  const certs = state.data.certs || [];
+  const last = certs[0];
+  const boqTotal = (state.data.boq || []).reduce((a, b) => a + num(b.qty) * num(b.unit_price), 0);
+  return { spent: spent, budget: budget, remaining: budget - spent, openSnags: openSnags, pct: last ? num(last.pct) : 0, boqTotal: boqTotal, certs: certs.length };
+}
+function tabDash() {
+  const t = totals();
+  const p = state.project;
+  return `<div class="grid2" style="margin-top:12px">
+    <div class="stat"><div class="k">الميزانية</div><div class="v">${nf(t.budget)}</div></div>
+    <div class="stat"><div class="k">المصروف</div><div class="v" style="color:var(--accent)">${nf(t.spent)}</div></div>
+    <div class="stat"><div class="k">المتبقي</div><div class="v" style="color:${t.remaining < 0 ? 'var(--bad)' : 'var(--ok)'}">${nf(t.remaining)}</div></div>
+    <div class="stat"><div class="k">سناج مفتوح</div><div class="v">${t.openSnags}</div></div>
+  </div>
+  <div class="card">
+    <div class="row between"><h2>نسبة التنفيذ</h2><span class="muted small">${t.pct}%</span></div>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, t.pct))}%"></i></div>
+    <div class="row between small muted" style="margin-top:8px"><span>${t.certs} مستخلص</span><span>حصر: ${nf(t.boqTotal)}</span></div>
+  </div>
+  <div class="card tight">
+    <div class="row between" style="padding:12px 14px 6px"><h2>آخر الحركة</h2></div>
+    <ul class="list">
+      ${(state.data.expenses || []).slice(0, 3).map(e => `<li class="item"><div class="grow"><div class="t">${esc(e.category)}</div><div class="s">${dfmt(e.spent_on)} ${esc(e.note || '')}</div></div><div class="amount">${nf(e.amount)}</div></li>`).join('')}
+      ${(state.data.snags || []).slice(0, 3).map(s => `<li class="item"><div class="grow"><div class="t">${esc(s.note).slice(0, 70)}</div><div class="s">سناج · ${dfmt(s.created_at)}</div></div><span class="badge ${s.status}">${s.status === 'open' ? 'مفتوح' : 'اتقفل'}</span></li>`).join('')}
+      ${(!(state.data.expenses || []).length && !(state.data.snags || []).length) ? '<li class="empty">لسه مفيش تسجيل. ابدأ من التابات فوق.</li>' : ''}
+    </ul>
+  </div>
+  <div class="row" style="gap:8px;flex-wrap:wrap">
+    ${can('expenses') ? '<button class="btn ghost sm" data-act="new-expense">+ مصروف</button>' : ''}
+    <button class="btn ghost sm" data-act="new-snag">+ سناج</button>
+    <button class="btn ghost sm" data-act="new-photo">+ صورة</button>
+    <a class="btn ghost sm" href="#/p/${p.id}/report">تقرير واتساب</a>
+  </div>`;
+}
+/* ---------- المصاريف ---------- */
+function tabExpenses() {
+  const list = state.data.expenses || [];
+  const total = list.reduce((a, e) => a + num(e.amount), 0);
+  return `<div class="row between" style="margin-top:12px">
+    <div><h2>العهد والمصاريف</h2><div class="muted small">الإجمالي: ${nf(total)} ${esc(cur())}</div></div>
+    ${can('expenses') ? '<button class="btn sm" data-act="new-expense">+ مصروف</button>' : ''}
+  </div>
+  <div class="card tight" style="margin-top:10px">
+    ${list.length ? `<ul class="list">${list.map(e => `
+      <li class="item">
+        ${e.receipt_path ? `<img class="thumb" data-path="${esc(e.receipt_path)}" alt="إيصال">` : ''}
+        <div class="grow">
+          <div class="t">${esc(e.category)}</div>
+          <div class="s">${dfmt(e.spent_on)}${e.note ? ' · ' + esc(e.note) : ''}</div>
+        </div>
+        <div style="text-align:left">
+          <div class="amount">${nf(e.amount)}</div>
+          ${can('del') ? `<button class="btn danger sm" style="margin-top:6px;padding:4px 8px" data-act="del-expense" data-id="${e.id}">حذف</button>` : ''}
+        </div>
+      </li>`).join('')}</ul>` : '<div class="empty">مفيش مصاريف مسجلة.</div>'}
+  </div>`;
+}
+
+/* ---------- المستخلصات ---------- */
+function certCalc(c) {
+  const items = Array.isArray(c.items) ? c.items : (typeof c.items === 'string' ? JSON.parse(c.items || '[]') : []);
+  const gross = items.reduce((a, i) => a + num(i.amount), 0);
+  const pct = num(c.pct);
+  const executed = gross * pct / 100;
+  const retention = executed * num(c.retention_pct) / 100;
+  const net = executed - retention - num(c.advance) - num(c.penalties);
+  return { items: items, gross: gross, executed: executed, retention: retention, net: net };
+}
+function tabCerts() {
+  const list = state.data.certs || [];
+  const u = esc(cur());
+  return `<div class="row between" style="margin-top:12px">
+    <div><h2>المستخلصات</h2><div class="muted small">${list.length} مستخلص</div></div>
+    <button class="btn sm" data-act="new-cert">+ مستخلص</button>
+  </div>
+  ${list.map(c => { const k = certCalc(c); return `<div class="card">
+    <div class="row between">
+      <div><h3>مستخلص ${esc(c.number)} ${c.title ? '— ' + esc(c.title) : ''}</h3>
+      <div class="muted xs">${dfmt(c.created_at)} · نسبة ${nf(c.pct)}%</div></div>
+      <span class="badge ${c.status}">${c.status === 'paid' ? 'مدفوع' : c.status === 'approved' ? 'معتمد' : 'مسودة'}</span>
+    </div>
+    <div style="margin-top:8px">
+      <div class="certline"><span>إجمالي البنود</span><b>${nf(k.gross)} ${u}</b></div>
+      <div class="certline"><span>المنفذ ${nf(c.pct)}%</span><b>${nf(k.executed)} ${u}</b></div>
+      <div class="certline"><span>محتجز ${nf(c.retention_pct)}%</span><b>− ${nf(k.retention)} ${u}</b></div>
+      <div class="certline"><span>مقدم مخصوم</span><b>− ${nf(c.advance)} ${u}</b></div>
+      <div class="certline"><span>غرامات</span><b>− ${nf(c.penalties)} ${u}</b></div>
+      <div class="total"><span>الصافي</span><b>${nf(k.net)} ${u}</b></div>
+    </div>
+    <div class="row" style="margin-top:10px;gap:8px">
+      ${can('certs') ? ['draft', 'approved', 'paid'].filter(s => s !== c.status).map(s => `<button class="btn ghost sm" data-act="cert-status" data-id="${c.id}" data-status="${s}">${s === 'approved' ? 'اعتماد' : s === 'paid' ? 'تم الدفع' : 'مسودة'}</button>`).join('') : ''}
+      ${can('del') ? `<button class="btn danger sm" data-act="del-cert" data-id="${c.id}">حذف</button>` : ''}
+    </div>
+  </div>`; }).join('') || '<div class="card empty">مفيش مستخلصات. اضغط "+ مستخلص" وحسب أول مستخلص.</div>'}`;
+}
+
+/* ---------- الحصر ---------- */
+function tabBoq() {
+  const list = state.data.boq || [];
+  const total = list.reduce((a, b) => a + num(b.qty) * num(b.unit_price), 0);
+  const u = esc(cur());
+  return `<div class="row between" style="margin-top:12px">
+    <div><h2>الحصر / BOQ</h2><div class="muted small">${list.length} بند · إجمالي ${nf(total)} ${u}</div></div>
+    <button class="btn sm" data-act="new-boq">+ بند</button>
+  </div>
+  <div class="card tight" style="margin-top:10px">
+    ${list.length ? `<ul class="list">${list.map(b => `
+      <li class="item">
+        <div class="grow">
+          <div class="t">${esc(b.description)}</div>
+          <div class="s">${b.code ? esc(b.code) + ' · ' : ''}${nf(b.qty)} ${esc(b.unit)} × ${nf(b.unit_price)}</div>
+        </div>
+        <div style="text-align:left"><div class="amount">${nf(num(b.qty) * num(b.unit_price))}</div>
+        ${can('del') ? `<button class="btn danger sm" style="margin-top:6px;padding:4px 8px" data-act="del-boq" data-id="${b.id}">حذف</button>` : ''}</div>
+      </li>`).join('')}</ul>
+      <div style="padding:12px 14px;border-top:1px solid var(--line)" class="total"><span>الإجمالي</span><b>${nf(total)} ${u}</b></div>`
+      : '<div class="empty">مفيش بنود. ضيف بنود الحصر بكمياتها وأسعارها.</div>'}
+  </div>`;
+}
+
+/* ---------- السناج ---------- */
+function tabSnags() {
+  const list = state.data.snags || [];
+  const open = list.filter(s => s.status === 'open').length;
+  return `<div class="row between" style="margin-top:12px">
+    <div><h2>السناج</h2><div class="muted small">${open} مفتوح من ${list.length}</div></div>
+    <button class="btn sm" data-act="new-snag">+ سناج</button>
+  </div>
+  <div class="card tight" style="margin-top:10px">
+    ${list.length ? `<ul class="list">${list.map(s => `
+      <li class="item">
+        ${s.photo_path ? `<img class="thumb" data-path="${esc(s.photo_path)}" alt="سناج">` : ''}
+        <div class="grow">
+          <div class="t">${esc(s.note)}</div>
+          <div class="s">${dfmt(s.created_at)}${s.closed_at ? ' · اتقفل ' + dfmt(s.closed_at) : ''}</div>
+        </div>
+        <div style="text-align:left">
+          <span class="badge ${s.status}">${s.status === 'open' ? 'مفتوح' : 'اتقفل'}</span>
+          <div style="margin-top:6px">
+            <button class="btn ghost sm" style="padding:4px 8px" data-act="toggle-snag" data-id="${s.id}" data-status="${s.status === 'open' ? 'closed' : 'open'}">${s.status === 'open' ? 'اتقفل ✓' : 'أعد فتحه'}</button>
+          </div>
+        </div>
+      </li>`).join('')}</ul>` : '<div class="empty">مفيش ملاحظات. أول ما تلاقي حاجة ناقصة سجّلها هنا.</div>'}
+  </div>`;
+}
+
+/* ---------- الصور ---------- */
+function tabPhotos() {
+  const list = state.data.photos || [];
+  return `<div class="row between" style="margin-top:12px">
+    <div><h2>صور الموقع</h2><div class="muted small">${list.length} صورة · بتتصغر أوتوماتيك قبل الرفع</div></div>
+    <button class="btn sm" data-act="new-photo">+ رفع</button>
+  </div>
+  ${list.length ? `<div class="gallery" style="margin-top:10px">${list.map(p => `
+    <figure><img data-path="${esc(p.path)}" alt="${esc(p.caption || 'صورة موقع')}">
+      <figcaption>${esc(p.caption || dfmt(p.taken_on))}</figcaption></figure>`).join('')}</div>`
+    : '<div class="card empty">مفيش صور. صوّر الموقع من زرار الرفع.</div>'}`;
+}
+
+/* ---------- التقرير ---------- */
+function reportText() {
+  const p = state.project, t = totals();
+  const u = curLabel(p.currency);
+  const lines = [];
+  lines.push('📋 تقرير موقع: ' + p.name);
+  if (p.location) lines.push('📍 ' + p.location);
+  lines.push('🗓 ' + today());
+  lines.push('');
+  lines.push('نسبة التنفيذ: ' + t.pct + '%');
+  lines.push('الميزانية: ' + nf(t.budget) + ' ' + u);
+  lines.push('المصروف: ' + nf(t.spent) + ' ' + u + ' — ' + (t.budget ? Math.round(t.spent / t.budget * 100) : 0) + '% من الميزانية');
+  lines.push('المتبقي: ' + nf(t.remaining) + ' ' + u);
+  lines.push('حصر إجمالي: ' + nf(t.boqTotal) + ' ' + u);
+  lines.push('');
+  const open = (state.data.snags || []).filter(s => s.status === 'open');
+  lines.push('سناج مفتوح: ' + open.length);
+  open.slice(0, 8).forEach((s, i) => lines.push((i + 1) + '. ' + s.note));
+  const lastExp = (state.data.expenses || []).slice(0, 5);
+  if (lastExp.length) {
+    lines.push('');
+    lines.push('آخر المصاريف:');
+    lastExp.forEach(e => lines.push('• ' + e.category + ': ' + nf(e.amount) + ' ' + cur + ' (' + dfmt(e.spent_on) + ')'));
+  }
+  return lines.join('\n');
+}
+function tabReport() {
+  const txt = reportText();
+  return `<div class="row between" style="margin-top:12px"><h2>تقرير واتساب</h2><span class="pill">جاهز للإرسال</span></div>
+  <pre class="report" id="report-pre">${esc(txt)}</pre>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+    <a class="btn wa" id="wa-btn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">إرسال على واتساب</a>
+    <button class="btn ghost sm" data-act="copy-report">نسخ النص</button>
+    <button class="btn ghost sm" data-act="export-json">تصدير JSON</button>
+    <button class="btn ghost sm" data-act="export-csv">تصدير CSV</button>
+  </div>
+  <div class="notice small">التقرير بيتبني من بيانات المشروع الحالية: النسبة من آخر مستخلص، المصاريف، السناج المفتوح. تقدر تعدّل النص قبل الإرسال في واتساب.</div>`;
+}
+
+/* ---------- الإعدادات ---------- */
+function tabSettings() {
+  const p = state.project;
+  const ms = state.data.members || [];
+  return `<div class="card" style="margin-top:12px">
+    <h2>بيانات المشروع</h2>
+    <form data-form="edit-project">
+      <label>الاسم</label><input name="name" value="${esc(p.name)}" ${can('editProject') ? '' : 'disabled'}>
+      <label>الموقع</label><input name="location" value="${esc(p.location || '')}" ${can('editProject') ? '' : 'disabled'}>
+      <label>الميزانية (${esc(curLabel(p.currency))})</label><input name="budget" inputmode="decimal" value="${esc(p.budget)}" ${can('editProject') ? '' : 'disabled'}>
+      ${can('editProject') ? '<button class="btn block" style="margin-top:12px">حفظ التعديلات</button>' : '<div class="xs muted" style="margin-top:8px">دورك للقراءة بس، التعديل لمكتب فني أو مهندس.</div>'}
+    </form>
+  </div>
+  <div class="card">
+    <div class="row between"><h2>الأعضاء</h2>${can('members') ? '<button class="btn sm" data-act="add-member">+ عضو</button>' : ''}</div>
+    <ul class="list" style="margin-top:8px">${ms.map(m => `<li class="item" style="padding:10px 0">
+      <div class="grow"><div class="t">${esc(m.full_name || m.email)}</div><div class="s">${esc(m.email)}</div></div>
+      <span class="badge draft">${esc(ROLE_AR[m.role] || m.role)}</span>
+      ${can('members') && m.user_id !== state.profile.id ? `<button class="btn danger sm" style="padding:4px 8px;margin-inline-start:6px" data-act="del-member" data-id="${m.user_id}">إزالة</button>` : ''}
+    </li>`).join('') || '<li class="empty">مفيش أعضاء غيرك</li>'}</ul>
+    <div class="xs muted" style="margin-top:6px">العضو لازم يكون عامل حساب في التطبيق بنفس الإيميل الأول.</div>
+  </div>
+  <div class="card">
+    <h2>نسخة احتياطية</h2>
+    <div class="small muted">نزّل بيانات المشروع كاملة (JSON) من تاب التقرير. في Supabase المجاني تقدر كمان تنزل نسخة من قاعدة البيانات من Dashboard ← Database ← Backups.</div>
+    <div class="row" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="#/p/${p.id}/report">تصدير JSON</a></div>
+  </div>
+  ${can('editProject') ? `<div class="card" style="border-color:#f3c9c9">
+    <h2 style="color:var(--bad)">حذف المشروع</h2>
+    <div class="small muted">بيمسح كل بيانات المشروع نهائيًا (مصاريف، مستخلصات، حصر، سناج، صور).</div>
+    <button class="btn danger sm" style="margin-top:10px" data-act="del-project">حذف المشروع</button>
+  </div>` : ''}`;
+}
+/* =========================================================
+   التوجيه والعرض
+   ========================================================= */
+function setWho() {
+  const w = $('#who');
+  if (state.profile) {
+    w.innerHTML = esc(state.profile.full_name || state.profile.email) +
+      ' · <a href="#" data-act="signout">خروج</a>' + (cloudOn() ? '' : ' · <span style="opacity:.8">تجربة</span>');
+  } else { w.innerHTML = ''; }
+}
+
+async function loadProject(id) {
+  if (!state.projects || !state.projects.length) state.projects = await S().projects();
+  state.project = (state.projects || []).find(x => x.id === id) || null;
+  if (!state.project) return;
+  const [members, expenses, certs, boq, snags, photos] = await Promise.all([
+    S().members(id), S().expenses(id), S().certs(id), S().boq(id), S().snags(id), S().photos(id)
+  ]);
+  state.data = { members: members || [], expenses: expenses || [], certs: certs || [], boq: boq || [], snags: snags || [], photos: photos || [] };
+  const me = (state.data.members || []).find(m => m.user_id === state.profile.id);
+  state.role = me ? me.role : (state.project.owner_id === state.profile.id ? 'office' : 'client');
+}
+
+async function hydrateMedia(root) {
+  const imgs = $$('img[data-path]', root || document);
+  for (const img of imgs) {
+    const path = img.getAttribute('data-path');
+    if (!path) continue;
+    try {
+      const u = await S().mediaUrl(path);
+      if (u) img.src = u;
+    } catch (e) { img.style.opacity = '.3'; }
+  }
+}
+
+async function render() {
+  const raw = (location.hash || '').replace(/^#\/?/, '');
+  const parts = raw.split('/').filter(Boolean);
+  const app = $('#app');
+  setWho();
+
+  if (parts[0] === 'setup') { app.innerHTML = viewSetup(); return; }
+
+  if (!state.profile) { app.innerHTML = viewAuth(); $('#fabbar').innerHTML = ''; return; }
+
+  if (!parts.length || parts[0] === 'login') { go('#/projects'); return; }
+
+  if (parts[0] === 'projects') {
+    try { state.projects = await S().projects(); } catch (e) { toast(e.message, 'bad'); }
+    app.innerHTML = viewProjects();
+    $('#fabbar').innerHTML = `<a href="#/projects" class="on"><span>${ICON.dash}</span>المشاريع</a><a href="#" data-act="new-project"><span>${ICON.certs}</span>مشروع جديد</a><a href="#/setup"><span>${ICON.settings}</span>الإعداد</a>`;
+    return;
+  }
+
+  if (parts[0] === 'p' && parts[1]) {
+    const id = parts[1];
+    state.tab = parts[2] || 'dash';
+    app.innerHTML = '<div class="card empty">جاري التحميل…</div>';
+    try {
+      if (!state.project || state.project.id !== id) await loadProject(id);
+      else if (!state.justLoaded) await loadProject(id);
+      state.justLoaded = false;
+      app.innerHTML = viewProject();
+      hydrateMedia(app);
+      $('#fabbar').innerHTML = TABS.filter(t => t[0] !== 'settings' && t[0] !== 'report' && (t[0] !== 'expenses' || can('expenses'))).slice(0, 5)
+        .map(t => `<a href="#/p/${id}/${t[0]}" class="${state.tab === t[0] ? 'on' : ''}"><span>${t[2]}</span>${t[1]}</a>`).join('');
+    } catch (e) {
+      app.innerHTML = `<div class="card"><h2>مش حصل تحميل</h2><div class="small muted">${esc(e.message)}</div><a class="btn ghost sm" href="#/projects" style="margin-top:10px">رجوع للمشاريع</a></div>`;
+    }
+    return;
+  }
+
+  go('#/projects');
+}
+
+/* ---------- التحميل الأولي ---------- */
+async function boot() {
+  try {
+    if (cloudOn()) {
+      Auth.load();
+      if (Auth.session && Auth.session.user) {
+        try { state.profile = await cloud.me(); } catch (e) { state.profile = null; }
+      } else state.profile = null;
+    } else {
+      state.profile = await local.me();
+    }
+    if (state.profile) state.projects = await S().projects();
+  } catch (e) {
+    state.profile = null;
+    console.warn(e);
+  }
+  if (!location.hash) location.hash = state.profile ? '#/projects' : '#/login';
+  await render();
+}
+
+/* ---------- تنزيل الملفات ---------- */
+function download(name, text, type) {
+  try {
+    const b = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('اتنزل الملف: ' + name, 'ok');
+  } catch (e) { toast('التنزيل مش متاح هنا: ' + e.message, 'bad'); }
+}
+function exportJSON() {
+  const p = state.project;
+  const payload = {
+    app: 'موقعي', version: 1, exported_at: new Date().toISOString(),
+    project: p, members: state.data.members, expenses: state.data.expenses,
+    payment_certs: state.data.certs, boq: state.data.boq, snags: state.data.snags,
+    photos: state.data.photos.map(x => ({ id: x.id, path: x.path, caption: x.caption, taken_on: x.taken_on }))
+  };
+  download('project-' + (p.name || 'export').replace(/\s+/g, '-') + '.json', JSON.stringify(payload, null, 2), 'application/json');
+}
+function exportCSV() {
+  const rows = [['النوع', 'التاريخ', 'البيان', 'الكمية/النسبة', 'السعر', 'الإجمالي', 'ملاحظات']];
+  (state.data.expenses || []).forEach(e => rows.push(['مصروف', dfmt(e.spent_on), e.category, '', '', e.amount, e.note || '']));
+  (state.data.boq || []).forEach(b => rows.push(['حصر', '', b.description, b.qty + ' ' + b.unit, b.unit_price, num(b.qty) * num(b.unit_price), b.code || '']));
+  (state.data.certs || []).forEach(c => { const k = certCalc(c); rows.push(['مستخلص', dfmt(c.created_at), 'مستخلص ' + c.number + ' ' + (c.title || ''), c.pct + '%', k.gross, k.net, 'محتجز ' + k.retention]); });
+  (state.data.snags || []).forEach(s => rows.push(['سناج', dfmt(s.created_at), s.note, s.status === 'open' ? 'مفتوح' : 'اتقفل', '', '', '']));
+  const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  download('project-' + (state.project.name || 'export').replace(/\s+/g, '-') + '.csv', csv, 'text/csv;charset=utf-8');
+}
+/* =========================================================
+   الأزرار والنماذج
+   ========================================================= */
+function ask(msg) {
+  try { return window.confirm(msg); } catch (e) { return true; }
+}
+
+/* ---------- شيتات الإدخال ---------- */
+function sheetProject() {
+  openSheet('مشروع جديد', `<form id="sheet-form" data-form="project">
+    <label>اسم المشروع</label><input name="name" required placeholder="عمارة سكنية — التجمع">
+    <label>الموقع</label><input name="location" placeholder="القاهرة الجديدة">
+    <label>الميزانية (جنيه)</label><input name="budget" inputmode="decimal" placeholder="0">
+  </form>`);
+}
+function sheetExpense() {
+  openSheet('مصروف جديد', `<form id="sheet-form" data-form="expense">
+    <label>المبلغ (جنيه)</label><input name="amount" inputmode="decimal" required placeholder="0">
+    <label>البند</label><select name="category">
+      <option>مواد</option><option>عمالة</option><option>معدات</option><option>نقل</option><option>عهدة</option><option>مصاريف إدارية</option><option>أخرى</option>
+    </select>
+    <label>التاريخ</label><input name="spent_on" type="date" value="${today()}">
+    <label>ملاحظة</label><input name="note" placeholder="مثال: 200 شيكارة أسمنت">
+    <label>صورة الإيصال (اختياري)</label><input name="receipt" type="file" accept="image/*">
+  </form>`);
+}
+function itemRow(d, a) {
+  return `<div class="row itemrow" style="margin-bottom:6px;gap:6px">
+    <input name="item_desc" placeholder="بند" value="${esc(d || '')}">
+    <input name="item_amount" inputmode="decimal" placeholder="قيمة" value="${a == null ? '' : a}" style="max-width:120px">
+    <button type="button" class="x" data-act="rm-item" aria-label="حذف البند">×</button></div>`;
+}
+function sheetCert() {
+  const n = (state.data.certs || []).length + 1;
+  openSheet('مستخلص جديد', `<form id="sheet-form" data-form="cert">
+    <div class="grid2">
+      <div><label>رقم المستخلص</label><input name="number" value="${n}"></div>
+      <div><label>الوصف</label><input name="title" placeholder="أعمال خرسانة"></div>
+    </div>
+    <label>بنود المستخلص</label>
+    <div id="items">${itemRow()}${itemRow()}</div>
+    <div class="row between small" style="margin:4px 0 10px">
+      <button type="button" class="btn ghost sm" data-act="add-item">+ بند</button>
+      <span>الإجمالي: <b id="items-total">0</b></span>
+    </div>
+    <div class="grid2">
+      <div><label>نسبة التنفيذ %</label><input name="pct" inputmode="decimal" value="100"></div>
+      <div><label>المحتجز %</label><input name="retention_pct" inputmode="decimal" value="5"></div>
+      <div><label>مقدم مخصوم</label><input name="advance" inputmode="decimal" value="0"></div>
+      <div><label>غرامات</label><input name="penalties" inputmode="decimal" value="0"></div>
+    </div>
+    <div class="notice small" style="margin-top:12px">الصافي = (إجمالي البنود × النسبة) − المحتجز − المقدم − الغرامات. بتتحسب تلقائي في كارت المستخلص.</div>
+  </form>`);
+}
+function sheetBoq() {
+  openSheet('بند حصر جديد', `<form id="sheet-form" data-form="boq">
+    <div class="grid2">
+      <div><label>كود البند</label><input name="code" placeholder="1.1"></div>
+      <div><label>الوحدة</label><select name="unit"><option>م3</option><option>م2</option><option>م.ط</option><option>عدد</option><option>طن</option><option>كجم</option><option>ل.س</option></select></div>
+    </div>
+    <label>وصف البند</label><input name="description" required placeholder="خرسانة مسلحة للقواعد">
+    <div class="grid2">
+      <div><label>الكمية</label><input name="qty" inputmode="decimal" value="0"></div>
+      <div><label>سعر الوحدة</label><input name="unit_price" inputmode="decimal" value="0"></div>
+    </div>
+  </form>`);
+}
+function sheetSnag() {
+  openSheet('ملاحظة سناج', `<form id="sheet-form" data-form="snag">
+    <label>الملاحظة</label><textarea name="note" required placeholder="مثال: تسريب في مواسير الصرف بدورة المياه الثانية"></textarea>
+    <label>صورة (اختياري)</label><input name="photo" type="file" accept="image/*">
+  </form>`);
+}
+function sheetPhoto() {
+  openSheet('رفع صور الموقع', `<form id="sheet-form" data-form="photo">
+    <label>الصور</label><input name="files" type="file" accept="image/*" multiple required>
+    <label>التاريخ</label><input name="taken_on" type="date" value="${today()}">
+    <label>تعليق (اختياري)</label><input name="caption" placeholder="صب خرسانة الدور الأول">
+    <div class="notice small" style="margin-top:10px">الصور بتتصغر أوتوماتيك على الموبايل قبل الرفع (أقل من 300 كيلوبايت) عشان توفّر مساحة الستوريج المجاني.</div>
+  </form>`);
+}
+function sheetMember() {
+  openSheet('إضافة عضو', `<form id="sheet-form" data-form="member">
+    <label>إيميل العضو</label><input name="email" type="email" dir="ltr" required placeholder="eng@example.com">
+    <label>دوره في المشروع</label><select name="role">
+      <option value="engineer">مهندس</option><option value="office">مكتب فني</option>
+      <option value="client">عميل</option><option value="contractor">مقاول</option>
+    </select>
+    <div class="notice small" style="margin-top:10px">لازم يكون عامل حساب في التطبيق بنفس الإيميل ده الأول.</div>
+  </form>`);
+}
+
+/* ---------- تنفيذ الأزرار ---------- */
+async function act(name, id, el) {
+  switch (name) {
+    case 'signout': await doSignOut(); return;
+    case 'auth-mode': authMode = authMode === 'in' ? 'up' : 'in'; await render(); return;
+    case 'close-sheet': closeSheet(); return;
+    case 'tab': go('#/p/' + state.project.id + '/' + id); return;
+    case 'open-project': go('#/p/' + id); return;
+    case 'new-project': sheetProject(); return;
+    case 'new-expense': sheetExpense(); return;
+    case 'new-cert': sheetCert(); return;
+    case 'new-boq': sheetBoq(); return;
+    case 'new-snag': sheetSnag(); return;
+    case 'new-photo': sheetPhoto(); return;
+    case 'add-member': sheetMember(); return;
+    case 'add-item': { const box = $('#items'); if (box) { box.insertAdjacentHTML('beforeend', itemRow()); } return; }
+    case 'rm-item': { const r = el.closest('.itemrow'); if (r) r.remove(); return; }
+
+    case 'del-expense':
+      if (!ask('تحذف المصروف ده؟')) return;
+      await S().delExpense(id); return afterChange('اتحذف');
+    case 'del-cert':
+      if (!ask('تحذف المستخلص ده؟')) return;
+      await S().delCert(id); return afterChange('اتحذف');
+    case 'del-boq':
+      if (!ask('تحذف البند ده؟')) return;
+      await S().delBoq(id); return afterChange('اتحذف');
+    case 'del-snag':
+      if (!ask('تحذف الملاحظة دي؟')) return;
+      await S().delSnag(id); return afterChange('اتحذف');
+    case 'toggle-snag':
+      await S().setSnag(id, el.dataset.status); return afterChange(el.dataset.status === 'closed' ? 'اتقفلت الملاحظة' : 'اتفتحت تاني');
+    case 'cert-status':
+      await updateCert(id, el.dataset.status); return afterChange('اتحدّثت حالة المستخلص');
+    case 'del-member':
+      if (!ask('تشيل العضو ده من المشروع؟')) return;
+      await S().removeMember(state.project.id, id); return afterChange('اتشال العضو');
+    case 'del-project':
+      if (!ask('حذف المشروع نهائيًا؟')) return;
+      if (!ask('متأكد؟ كل البيانات هتتمسح.')) return;
+      await S().deleteProject(state.project.id);
+      state.project = null; state.projects = [];
+      toast('اتحذف المشروع', 'ok'); go('#/projects'); return;
+    case 'copy-report': {
+      const txt = reportText();
+      try { await navigator.clipboard.writeText(txt); toast('اتنسخ النص', 'ok'); }
+      catch (e) {
+        const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('اتنسخ النص', 'ok'); } catch (e2) { toast('النسخ مش متاح، حدد النص يدوي', 'bad'); }
+        ta.remove();
+      }
+      return;
+    }
+    case 'export-json': exportJSON(); return;
+    case 'export-csv': exportCSV(); return;
+  }
+}
+
+async function updateCert(id, status) {
+  if (cloudOn()) await API.patch('payment_certs', 'id=eq.' + id, { status: status });
+  else { const d = local.read(); const c = d.certs.find(x => x.id === id); if (c) c.status = status; local.write(d); }
+}
+
+async function afterChange(msg) {
+  try { await loadProject(state.project.id); } catch (e) {}
+  state.justLoaded = true;
+  await render();
+  if (msg) toast(msg, 'ok');
+}
+
+/* ---------- النماذج ---------- */
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest('form[data-form]');
+  if (!f) return;
+  e.preventDefault();
+  const btn = f.querySelector('button[type=submit]') || (f.id === 'sheet-form' ? $('#sheet-foot button[type=submit]') : null);
+  if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'لحظة…'; }
+  const fd = new FormData(f);
+  const v = (k) => (fd.get(k) == null ? '' : String(fd.get(k)).trim());
+  try {
+    const kind = f.dataset.form;
+    if (kind === 'auth') {
+      const email = v('email'), pass = v('password');
+      if (authMode === 'up') await doSignUp(email, pass, v('name'), v('role'));
+      else await doSignIn(email, pass);
+      closeSheet(); return;
+    }
+    if (kind === 'setup') {
+      const url = v('url'), key = v('key');
+      if (url && key) localStorage.setItem('civ_cfg', JSON.stringify({ url: url, key: key }));
+      else localStorage.removeItem('civ_cfg');
+      location.reload(); return;
+    }
+    if (kind === 'project') {
+      if (!v('name')) throw new Error('اكتب اسم المشروع');
+      const pid = await S().createProject({ name: v('name'), location: v('location'), budget: v('budget') });
+      closeSheet();
+      state.projects = await S().projects();
+      go('#/p/' + pid); await render();
+      toast('اتعمل المشروع', 'ok'); return;
+    }
+    if (kind === 'edit-project') {
+      await S().updateProject(state.project.id, { name: v('name'), location: v('location'), budget: num(v('budget')) });
+      state.projects = await S().projects();
+      closeSheet(); await afterChange('اتحفظت البيانات'); return;
+    }
+    if (kind === 'expense') {
+      const amount = num(v('amount'));
+      if (amount <= 0) throw new Error('اكتب مبلغ صحيح');
+      let receipt_path = null;
+      const file = fd.get('receipt');
+      if (file && file.size) { const c = await compressImage(file); receipt_path = await S().upload(state.project.id, 'receipts', c); }
+      await S().addExpense({ project_id: state.project.id, amount: amount, category: v('category') || 'أخرى', spent_on: v('spent_on') || today(), note: v('note'), receipt_path: receipt_path, created_by: state.profile.id });
+      closeSheet(); await afterChange('اتسجل المصروف'); return;
+    }
+    if (kind === 'cert') {
+      const descs = fd.getAll('item_desc'), amts = fd.getAll('item_amount');
+      const items = descs.map((d, i) => ({ desc: String(d || '').trim(), amount: num(amts[i]) })).filter(x => x.desc || x.amount);
+      if (!items.length) throw new Error('ضيف بند واحد على الأقل');
+      await S().addCert({
+        project_id: state.project.id, number: v('number') || '1', title: v('title'), items: items,
+        pct: num(v('pct')), retention_pct: num(v('retention_pct')), advance: num(v('advance')),
+        penalties: num(v('penalties')), status: 'draft', created_by: state.profile.id
+      });
+      closeSheet(); await afterChange('اتعمل المستخلص'); return;
+    }
+    if (kind === 'boq') {
+      if (!v('description')) throw new Error('اكتب وصف البند');
+      await S().addBoq({ project_id: state.project.id, code: v('code'), description: v('description'), unit: v('unit'), qty: num(v('qty')), unit_price: num(v('unit_price')) });
+      closeSheet(); await afterChange('اتضاف البند'); return;
+    }
+    if (kind === 'snag') {
+      if (!v('note')) throw new Error('اكتب الملاحظة');
+      let photo_path = null;
+      const file = fd.get('photo');
+      if (file && file.size) { const c = await compressImage(file); photo_path = await S().upload(state.project.id, 'snags', c); }
+      await S().addSnag({ project_id: state.project.id, note: v('note'), photo_path: photo_path, status: 'open', created_by: state.profile.id });
+      closeSheet(); await afterChange('اتسجلت الملاحظة'); return;
+    }
+    if (kind === 'photo') {
+      const files = fd.getAll('files').filter(x => x && x.size);
+      if (!files.length) throw new Error('اختار صورة');
+      for (const file of files) {
+        const c = await compressImage(file);
+        const path = await S().upload(state.project.id, 'photos', c);
+        await S().addPhoto({ project_id: state.project.id, path: path, caption: v('caption'), taken_on: v('taken_on') || today(), created_by: state.profile.id });
+      }
+      closeSheet(); await afterChange('اترفعت ' + files.length + ' صورة'); return;
+    }
+    if (kind === 'member') {
+      if (!v('email')) throw new Error('اكتب إيميل العضو');
+      const nm = await S().addMember(state.project.id, v('email'), v('role'));
+      closeSheet(); await afterChange('اتضاف: ' + nm); return;
+    }
+  } catch (err) {
+    toast(err.message || 'حصل خطأ', 'bad');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label || 'حفظ'; }
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.tagName === 'A') e.preventDefault();
+  act(b.dataset.act, b.dataset.id, b).catch(err => toast(err.message || 'حصل خطأ', 'bad'));
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.name === 'item_amount') {
+    const t = $$('input[name=item_amount]').reduce((a, i) => a + num(i.value), 0);
+    const el = $('#items-total'); if (el) el.textContent = nf(t);
+  }
+});
+
+/* ---------- تشغيل ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+boot();
+</script>
+</body>
+</html>
