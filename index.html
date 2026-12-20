@@ -839,7 +839,7 @@ function viewProjects() {
   const p = state.projects || [];
   const office = state.office || { name: 'مكتبي', role: 'client' };
   const canCreate = ['owner', 'office', 'engineer'].indexOf(office.role) >= 0;
-  return `<div class="row between" style="margin:16px 0 4px">
+  return `<div class="row between" style="margin:16px 0 4px;flex-wrap:wrap;gap:8px">
     <div>
       <h1>مشاريع المكتب</h1>
       <div class="muted small">${esc(office.name)} · ${esc(ROLE_AR[office.role] || '')}</div>
@@ -1266,9 +1266,9 @@ async function render() {
     const canCreate = ['owner', 'office', 'engineer'].indexOf((state.office && state.office.role) || '') >= 0;
     const isOwner = !!(state.office && state.office.role === 'owner');
     $('#fabbar').innerHTML = `<a href="#/projects" class="on"><span>${ICON.dash}</span>المشاريع</a>`
-      + (canCreate ? '<a href="#" data-act="new-project"><span>${ICON.certs}</span>مشروع جديد</a>' : '')
-      + (isOwner ? '<a href="#/team"><span>${ICON.photos}</span>الفريق</a><a href="#/office"><span>${ICON.settings}</span>الإعدادات</a>'
-                 : '<a href="#/setup"><span>${ICON.settings}</span>الإعداد</a>');
+      + (canCreate ? `<a href="#" data-act="new-project"><span>${ICON.certs}</span>مشروع جديد</a>` : '')
+      + (isOwner ? `<a href="#/team"><span>${ICON.photos}</span>الفريق</a><a href="#/office"><span>${ICON.settings}</span>الإعدادات</a>`
+                 : `<a href="#/setup"><span>${ICON.settings}</span>الإعداد</a>`);
     return;
   }
 
