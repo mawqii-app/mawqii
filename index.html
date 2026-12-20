@@ -116,6 +116,12 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   .shell{padding-bottom:40px}
   h1{font-size:23px}
 }
+.pwwrap{position:relative}
+.pwwrap input{padding-left:62px}
+.pwtoggle{position:absolute;left:6px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:var(--brand-2);font:inherit;font-size:12px;cursor:pointer;padding:8px}
+#who{max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.mini:last-child{border-bottom:0}
 </style>
 </head>
 <body>
@@ -159,6 +165,8 @@ function readCfg() {
 }
 let CFG = readCfg();
 const cloudOn = () => !!(CFG.url && CFG.key);
+const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');
+const PW_MIN = 6;
 
 /* ---------- ترجمة أخطاء Supabase للعربي ---------- */
 const ERR_AR = [
@@ -176,6 +184,10 @@ const ERR_AR = [
   [/failed to fetch|networkerror|load failed|network request failed/i, 'مفيش اتصال بالسيرفر، اتأكد من النت وجرّب تاني'],
   [/row-level security|permission denied|insufficient privilege/i, 'مش مسموح لك بالإجراء ده'],
   [/duplicate key|already exists/i, 'البيانات دي موجودة بالفعل'],
+  [/expired|invalid or has expired/i, 'اللينك ده انتهت صلاحيته أو اتستخدم قبل كده، اطلب لينك جديد'],
+  [/should be different from the old password|same as the old password/i, 'الباسورد الجديد لازم يكون مختلف عن القديم'],
+  [/new password should be different/i, 'الباسورد الجديد لازم يكون مختلف عن القديم'],
+  [/auth session missing|session_not_found/i, 'انتهت الجلسة، سجّل دخول تاني'],
   [/database error saving new user/i, 'حصلت مشكلة في إنشاء الحساب، جرّب تاني'],
   [/database error/i, 'حصلت مشكلة في قاعدة البيانات، جرّب تاني']
 ];
@@ -186,7 +198,9 @@ function arErr(msg, status) {
     if (m) return pair[1].replace('$1', m[1] || '');
   }
   if (!s) return status ? ('حصل خطأ (' + status + ')، جرّب تاني') : 'حصل خطأ، جرّب تاني';
-  return /[\u0600-\u06FF]/.test(s) ? s : ('حصل خطأ: ' + s);
+  if (/[\u0600-\u06FF]/.test(s)) return s;
+  try { console.warn('supabase error:', s); } catch (e) {}
+  return status ? ('حصل خطأ (' + status + ')، جرّب تاني') : 'حصل خطأ، جرّب تاني';
 }
 
 /* ---------- عميل Supabase (REST مباشر) ---------- */
@@ -237,6 +251,25 @@ const Auth = {
   async signOut() {
     try { if (this.session) await sbFetch('/auth/v1/logout', { method: 'POST', token: this.session.access_token }); } catch (e) {}
     this.save(null);
+  },
+  async recover(email) {
+    return sbFetch('/auth/v1/recover', { method: 'POST', body: { email: email, redirect_to: APP_URL } });
+  },
+  adopt(access, refresh, expiresIn) {
+    this.save({ access_token: access, refresh_token: refresh || null, user: null, expires_at: Date.now() + (Number(expiresIn) || 3600) * 1000 });
+  },
+  async fetchUser() {
+    const token = await this.token();
+    const u = await sbFetch('/auth/v1/user', { token: token });
+    if (this.session) { this.session.user = u; this.save(this.session); }
+    return u;
+  },
+  async setPassword(pass) {
+    const token = await this.token();
+    return sbFetch('/auth/v1/user', { method: 'PUT', token: token, body: { password: pass } });
+  },
+  async checkPassword(email, pass) {
+    return sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: email, password: pass } });
   }
 };
 
@@ -277,7 +310,9 @@ const state = {
   session: null, profile: null, projects: [], project: null, role: null,
   office: null, team: [], invites: [],
   data: { expenses: [], certs: [], boq: [], snags: [], photos: [], members: [] },
-  tab: 'dash', loading: false, err: '', mediaCache: {}
+  tab: 'dash', loading: false, err: '', mediaCache: {},
+  mode: '', authErr: '', recoverSent: false,
+  admin: { offices: [], users: [], office: null, projects: [], projectData: null }
 };
 const PERM = {
   owner:      { finance: 1, members: 1, expenses: 1, certs: 1, boq: 1, snags: 1, photos: 1, editProject: 1, del: 1 },
@@ -311,6 +346,7 @@ const cloud = {
     const x = (r && r[0]) || null;
     return x ? { id: x.office_id, role: x.role, name: (x.offices && x.offices.name) || 'مكتبي' } : null;
   },
+  async updateProfile(patch) { return API.patch('profiles', 'id=eq.' + Auth.session.user.id, patch); },
   async team() { return API.rpc('office_overview', {}); },
   async invites() { return API.rpc('office_invites_list', {}); },
   async setRole(userId, role) { return API.rpc('office_set_role', { p_user: userId, p_role: role }); },
@@ -376,6 +412,7 @@ const local = {
   write(d) { try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { toast('مساحة التخزين على الجهاز امتلت'); } },
   async me() { const d = this.read(); return d.session ? d.users[d.session] || null : null; },
   async officeInfo() { return { id: 'local', name: 'وضع التجربة', role: 'owner' }; },
+  async updateProfile() { throw new Error('تعديل الحساب مش متاح في وضع التجربة'); },
   async team() { return []; },
   async invites() { return []; },
   async setRole() { throw new Error('الأدوار في وضع التجربة مش متاحة'); },
@@ -527,6 +564,21 @@ async function compressImage(file, maxBytes, maxDim) {
 
 /* ---------- الدخول ---------- */
 let authMode = 'in';
+
+/* ---------- استقبال لينكات إعادة تعيين الباسورد ---------- */
+function authHashParams() {
+  const raw = String(location.hash || '').replace(/^#/, '');
+  if (!raw || raw.indexOf('=') < 0) return null;
+  const out = {};
+  raw.split('&').forEach(function (kv) {
+    const i = kv.indexOf('=');
+    if (i > 0) out[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' '));
+  });
+  if (!out.access_token && !out.error) return null;
+  return out;
+}
+function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()); }
+
 function viewAuth() {
   const demo = !cloudOn();
   return `<div class="card" style="margin-top:26px">
@@ -536,21 +588,67 @@ function viewAuth() {
       <div class="muted small">إدارة مواقع الإنشاءات: مصاريف، مستخلصات، حصر، سناج، صور، وتقرير واتساب.</div>
     </div>
     ${demo ? `<div class="notice">وضع تجربة محلي: البيانات بتتخزن على الجهاز ده بس ومش بتتشارك. لما تحط مفاتيح Supabase من <a href="#/setup">الإعداد</a> بيشتغل التطبيق بكل حسابات وأعضاء ومشاركة.</div>` : ''}
-    <form data-form="auth">
+    <form data-form="auth" novalidate>
       ${authMode === 'up' ? `
         <label>الاسم</label><input name="name" autocomplete="name" placeholder="م. أحمد">
         <label>اسم المكتب</label><input name="office" placeholder="اسم مكتبك أو شركتك">
+        <div class="xs muted" style="margin-top:4px">لو جالك دعوة من مكتب، سيب الخانة دي فاضية وهتدخل مكتب صاحب الدعوة على طول.</div>
         <div class="notice small" style="margin:10px 0 4px">
-          <b>قبل ما تسجل:</b> البيانات اللي بتتسجل جوه أي مشروع (مصاريف، مستخلصات، حصر، سناج، صور) بيشوفها صاحب المكتب اللي المشروع تابع له، وكمان باقي أعضاء المكتب حسب دورهم.
+          <b>قبل ما تسجل:</b> البيانات اللي بتتسجل جوه أي مشروع (مصاريف، مستخلصات، حصر، سناج، صور) بيشوفها صاحب المكتب اللي المشروع تابع له، وباقي أعضاء المكتب حسب دورهم.
         </div>` : ''}
       <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
-      <label>الباسورد</label><input name="password" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••" required>
+      <label>الباسورد</label>
+      <div class="pwwrap">
+        <input name="password" type="password" autocomplete="${authMode === 'up' ? 'new-password' : 'current-password'}" dir="ltr" placeholder="••••••" required>
+        <button type="button" class="pwtoggle" data-act="pw-toggle">إظهار</button>
+      </div>
+      ${authMode === 'up' ? '<div class="xs muted" style="margin-top:6px">6 حروف على الأقل.</div>' : ''}
       <button class="btn block" style="margin-top:14px">${authMode === 'up' ? 'إنشاء حساب' : 'دخول'}</button>
     </form>
     <div class="center small" style="margin-top:12px">
       ${authMode === 'up' ? 'عندك حساب؟' : 'أول مرة؟'} <a href="#" data-act="auth-mode">${authMode === 'up' ? 'سجّل دخول' : 'اعمل حساب جديد'}</a>
     </div>
+    ${authMode === 'up' ? '' : '<div class="center small" style="margin-top:8px"><a href="#/recover" data-act="goto-recover">نسيت الباسورد؟</a></div>'}
     <div class="center xs muted" style="margin-top:10px"><a href="#/setup">إعداد السحابة (Supabase)</a></div>
+  </div>`;
+}
+
+/* ---------- نسيت الباسورد ---------- */
+function viewRecover() {
+  return `<div class="card" style="margin-top:26px">
+    <a href="#/login" class="backlink">→ رجوع للدخول</a>
+    <h1>نسيت الباسورد</h1>
+    <div class="muted small">اكتب إيميل حسابك، وهنبعتلك لينك تعمل بيه باسورد جديد.</div>
+    ${state.authErr ? `<div class="notice bad">${esc(state.authErr)}</div>` : ''}
+    ${state.recoverSent ? `<div class="notice ok">لو الإيميل ده مسجل عندنا، هيوصلك لينك إعادة تعيين خلال دقيقة. افتح الرسالة واضغط اللينك، واللينك صالح لمدة ساعة. لو مش لقيته، بص في الـSpam.</div>` : ''}
+    <form data-form="recover" novalidate>
+      <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
+      <button class="btn block" style="margin-top:12px">ابعت لينك إعادة التعيين</button>
+    </form>
+    <div class="xs muted" style="margin-top:10px">مش شرط الإيميل يكون مسجل: بنرد بنفس الرد في الحالتين عشان محدش يعرف مين مسجل عندنا.</div>
+  </div>`;
+}
+
+/* ---------- شاشة الباسورد الجديد (بعد الضغط على لينك الإيميل) ---------- */
+function viewReset() {
+  return `<div class="card" style="margin-top:26px">
+    <div class="center" style="padding:6px 0 10px">
+      <img src="icon-192.png" alt="" width="52" height="52" style="border-radius:14px">
+      <h1 style="margin-top:6px">باسورد جديد</h1>
+      <div class="muted small">اكتب الباسورد الجديد لحسابك، وبعد الحفظ هتدخل على طول.</div>
+    </div>
+    ${state.authErr ? `<div class="notice bad">${esc(state.authErr)}</div>` : ''}
+    <form data-form="reset" novalidate>
+      <label>الباسورد الجديد</label>
+      <div class="pwwrap">
+        <input name="password" type="password" autocomplete="new-password" dir="ltr" required>
+        <button type="button" class="pwtoggle" data-act="pw-toggle">إظهار</button>
+      </div>
+      <label>تأكيد الباسورد</label><input name="password2" type="password" autocomplete="new-password" dir="ltr" required>
+      <div class="xs muted" style="margin-top:6px">6 حروف على الأقل.</div>
+      <button class="btn block" style="margin-top:12px">حفظ الباسورد والدخول</button>
+    </form>
+    <div class="center small" style="margin-top:12px"><a href="#/login" data-act="cancel-reset">رجوع للدخول</a></div>
   </div>`;
 }
 
@@ -568,6 +666,174 @@ function viewSetup() {
   </div>`;
 }
 
+/* ---------- إعدادات المكتب (صاحب المكتب) ---------- */
+function viewOffice() {
+  const o = state.office || {};
+  const pf = state.profile || {};
+  const ms = state.team || [];
+  const projects = state.projects || [];
+  if (!o.role || o.role !== 'owner') return `<div class="card empty" style="margin-top:20px">الصفحة دي لصاحب المكتب بس.</div>
+    <a class="btn ghost sm" href="#/projects">رجوع للمشاريع</a>`;
+  return `<div class="row between" style="margin:16px 0 4px">
+    <div><h1>إعدادات المكتب</h1><div class="muted small">${esc(o.name || '')}</div></div>
+    <a class="btn ghost sm" href="#/projects">المشاريع</a>
+  </div>
+
+  <div class="card">
+    <h2>اسم المكتب</h2>
+    <form data-form="office-name" novalidate>
+      <input name="name" value="${esc(o.name || '')}" placeholder="اسم المكتب" required>
+      <button class="btn block" style="margin-top:10px">حفظ الاسم</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="row between"><h2>الأعضاء والأدوار</h2><a class="btn ghost sm" href="#/team">إدارة الفريق</a></div>
+    <div class="small muted" style="margin-top:6px">${ms.length ? ms.length + ' عضو في المكتب' : 'لسه مفيش أعضاء غيرك'}</div>
+    <ul class="list" style="margin-top:8px">${ms.slice(0, 4).map(m => `<li class="item" style="padding:8px 0">
+      <div class="grow"><div class="t">${esc(m.full_name || m.email)}</div><div class="s">${esc(m.email)}</div></div>
+      <span class="badge draft">${esc(ROLE_AR[m.role] || m.role)}</span></li>`).join('')}</ul>
+    <div class="xs muted" style="margin-top:6px">الدعوة بالإيميل بس: العضو بيعمل حسابه ويكتب باسوره بنفسه، وانت مش بتشوف ولا بتحدد باسورد حد.</div>
+  </div>
+
+  <div class="card">
+    <h2>حسابي</h2>
+    <form data-form="account" novalidate>
+      <label>الاسم</label><input name="full_name" value="${esc(pf.full_name || '')}" required>
+      <label>الإيميل</label><input value="${esc(pf.email || '')}" dir="ltr" disabled>
+      <button class="btn block" style="margin-top:10px">حفظ الاسم</button>
+    </form>
+    <div class="xs muted" style="margin-top:6px">الإيميل ثابت ومش بيتغير من هنا.</div>
+  </div>
+
+  <div class="card">
+    <h2>تغيير الباسورد</h2>
+    <form data-form="password" novalidate>
+      <label>الباسورد الحالي</label><input name="old_password" type="password" autocomplete="current-password" dir="ltr" required>
+      <label>الباسورد الجديد</label><input name="password" type="password" autocomplete="new-password" dir="ltr" required>
+      <label>تأكيد الباسورد الجديد</label><input name="password2" type="password" autocomplete="new-password" dir="ltr" required>
+      <button class="btn block" style="margin-top:10px">تغيير الباسورد</button>
+    </form>
+    <div class="xs muted" style="margin-top:6px">لازم تكتب الباسورد الحالي الأول. بعد التغيير أي جهاز تاني هيفضل داخل لحد ما يخرج.</div>
+  </div>
+
+  <div class="card">
+    <h2>تصدير بيانات المكتب</h2>
+    <div class="small muted">كل المشاريع وكل السجلات (مصاريف، مستخلصات، حصر، سناج، صور) في ملف واحد.</div>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn ghost sm" data-act="office-export-json">تصدير JSON</button>
+      <button class="btn ghost sm" data-act="office-export-csv">تصدير CSV</button>
+    </div>
+  </div>
+
+  <div class="card" style="border-color:#f3c9c9">
+    <h2 style="color:var(--bad)">المشاريع</h2>
+    <div class="small muted">حذف المشروع بيمسح كل بياناته نهائيًا (مصاريف، مستخلصات، حصر، سناج، صور).</div>
+    <ul class="list" style="margin-top:8px">${projects.map(pr => `<li class="item" style="padding:10px 0">
+      <div class="grow"><div class="t">${esc(pr.name)}</div><div class="s">${esc(pr.location || 'بدون موقع')} · ${nf(pr.budget)} ${esc(curLabel(pr.currency))}</div></div>
+      <button class="btn danger sm" data-act="del-project-id" data-id="${pr.id}">حذف</button>
+    </li>`).join('') || '<li class="empty">مفيش مشاريع</li>'}</ul>
+  </div>
+
+  ${pf.is_super_admin ? `<div class="card">
+    <h2>لوحة صاحب التطبيق</h2>
+    <div class="small muted">كل المكاتب وكل المستخدمين، وتقدر تدخل على بيانات أي مشروع للقراءة.</div>
+    <a class="btn ghost sm" href="#/admin" style="margin-top:10px">افتح اللوحة</a>
+  </div>` : ''}`;
+}
+
+async function officeExportAll() {
+  const projects = await S().projects();
+  const out = {
+    app: 'موقعي', version: 2, exported_at: new Date().toISOString(),
+    office: state.office || null,
+    account: { full_name: (state.profile || {}).full_name || '', email: (state.profile || {}).email || '' },
+    projects: []
+  };
+  for (const pr of projects) {
+    const rows = await Promise.all([S().members(pr.id), S().expenses(pr.id), S().certs(pr.id), S().boq(pr.id), S().snags(pr.id), S().photos(pr.id)]);
+    out.projects.push({ project: pr, members: rows[0], expenses: rows[1], payment_certs: rows[2], boq: rows[3], snags: rows[4], photos: rows[5] });
+  }
+  return out;
+}
+
+/* ---------- لوحة صاحب التطبيق (super admin) ---------- */
+async function loadAdmin(level, id) {
+  const A = state.admin;
+  try {
+    if (level === 'o' && id) {
+      A.projectData = null;
+      A.office = (A.offices || []).filter(o => o.office_id === id)[0] || { office_id: id, name: '' };
+      A.projects = await API.rpc('admin_office_projects', { p_office: id });
+    } else if (level === 'p' && id) {
+      A.projectData = await API.rpc('admin_project_data', { p_project: id });
+    } else {
+      A.office = null; A.projectData = null; A.projects = [];
+      A.offices = await API.rpc('admin_offices', {});
+      A.users = await API.rpc('admin_users', {});
+    }
+  } catch (e) { toast(e.message || 'مش قادر أحمّل اللوحة', 'bad'); }
+}
+
+function adminProjectData(d) {
+  const pr = d.project || {};
+  const exp = d.expenses || [], certs = d.certs || [], boq = d.boq || [], snags = d.snags || [], photos = d.photos || [];
+  const spent = exp.reduce((a, e) => a + num(e.amount), 0);
+  const boqTotal = boq.reduce((a, b) => a + num(b.qty) * num(b.unit_price), 0);
+  const u = esc(curLabel(pr.currency));
+  return `<a href="#/admin/o/${esc(pr.office_id || '')}" class="backlink">→ مشاريع المكتب</a>
+  <h1>${esc(pr.name || 'مشروع')}</h1>
+  <div class="muted small">${esc(pr.location || 'بدون موقع')} · ميزانية ${nf(pr.budget)} ${u}</div>
+  <div class="grid2" style="margin-top:10px">
+    <div class="stat"><div class="k">المصروف</div><div class="v">${nf(spent)}</div></div>
+    <div class="stat"><div class="k">الحصر</div><div class="v">${nf(boqTotal)}</div></div>
+    <div class="stat"><div class="k">المستخلصات</div><div class="v">${certs.length}</div></div>
+    <div class="stat"><div class="k">سناج مفتوح</div><div class="v">${snags.filter(x => x.status === 'open').length}</div></div>
+  </div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>المصاريف (${exp.length})</h2></div>
+    <ul class="list">${exp.slice(0, 20).map(e => `<li class="item"><div class="grow"><div class="t">${esc(e.category)}</div><div class="s">${dfmt(e.spent_on)} ${esc(e.note || '')}</div></div><div class="amount">${nf(e.amount)}</div></li>`).join('') || '<li class="empty">مفيش</li>'}</ul></div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>المستخلصات (${certs.length})</h2></div>
+    <ul class="list">${certs.slice(0, 20).map(c => { const k = certCalc(c); return `<li class="item"><div class="grow"><div class="t">مستخلص ${esc(c.number)} ${esc(c.title || '')}</div><div class="s">${dfmt(c.created_at)} · ${nf(c.pct)}% · ${c.status}</div></div><div class="amount">${nf(k.net)}</div></li>`; }).join('') || '<li class="empty">مفيش</li>'}</ul></div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>الحصر (${boq.length})</h2></div>
+    <ul class="list">${boq.slice(0, 20).map(b => `<li class="item"><div class="grow"><div class="t">${esc(b.description)}</div><div class="s">${nf(b.qty)} ${esc(b.unit)} × ${nf(b.unit_price)}</div></div><div class="amount">${nf(num(b.qty) * num(b.unit_price))}</div></li>`).join('') || '<li class="empty">مفيش</li>'}</ul></div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>السناج (${snags.length})</h2></div>
+    <ul class="list">${snags.slice(0, 20).map(s => `<li class="item"><div class="grow"><div class="t">${esc(s.note)}</div><div class="s">${dfmt(s.created_at)}</div></div><span class="badge ${s.status}">${s.status === 'open' ? 'مفتوح' : 'اتقفل'}</span></li>`).join('') || '<li class="empty">مفيش</li>'}</ul></div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>الصور (${photos.length})</h2></div>
+    <ul class="list">${photos.slice(0, 20).map(p => `<li class="item"><div class="grow"><div class="t">${esc(p.caption || 'صورة')}</div><div class="s">${dfmt(p.taken_on)}</div></div></li>`).join('') || '<li class="empty">مفيش</li>'}</ul></div>`;
+}
+
+function viewAdmin() {
+  const pf = state.profile || {};
+  if (!pf.is_super_admin) return `<div class="card empty" style="margin-top:20px">الصفحة دي لصاحب التطبيق بس.</div>`;
+  const A = state.admin || {};
+  if (A.projectData) return `<div style="margin-top:14px">${adminProjectData(A.projectData)}</div>`;
+  if (A.office) {
+    const list = A.projects || [];
+    return `<a href="#/admin" class="backlink">→ كل المكاتب</a>
+    <h1>${esc(A.office.name || 'مكتب')}</h1>
+    <div class="muted small">${list.length} مشروع</div>
+    <div class="card tight" style="margin-top:10px"><ul class="list">${list.map(pr => `<li class="item" data-act="admin-project" data-id="${pr.id}" style="cursor:pointer">
+      <div class="grow"><div class="t">${esc(pr.name)}</div><div class="s">${esc(pr.location || 'بدون موقع')} · ${nf(pr.budget)} ${esc(curLabel(pr.currency))}</div></div>
+      <span class="pill">${pr.members || 0} عضو ›</span></li>`).join('') || '<li class="empty">مفيش مشاريع في المكتب ده</li>'}</ul></div>`;
+  }
+  const offs = A.offices || [], usrs = A.users || [];
+  return `<div class="row between" style="margin:16px 0 4px">
+    <div><h1>لوحة صاحب التطبيق</h1><div class="muted small">قراءة بس: كل المكاتب والمستخدمين</div></div>
+    <a class="btn ghost sm" href="#/office">إعدادات المكتب</a>
+  </div>
+  <div class="grid2">
+    <div class="stat"><div class="k">المكاتب</div><div class="v">${offs.length}</div></div>
+    <div class="stat"><div class="k">المستخدمين</div><div class="v">${usrs.length}</div></div>
+  </div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>المكاتب</h2></div>
+    <ul class="list">${offs.map(o => `<li class="item" data-act="admin-office" data-id="${o.office_id}" style="cursor:pointer">
+      <div class="grow"><div class="t">${esc(o.name)}</div><div class="s">${esc(o.owner_email || 'بدون مالك')} · ${o.members} عضو · ${o.projects} مشروع</div></div>
+      <span class="pill">›</span></li>`).join('') || '<li class="empty">مفيش مكاتب</li>'}</ul></div>
+  <div class="card tight"><div style="padding:12px 14px 6px"><h2>المستخدمين</h2></div>
+    <ul class="list">${usrs.map(u => `<li class="item">
+      <div class="grow"><div class="t">${esc(u.full_name || u.email)}</div><div class="s">${esc(u.email)} · ${esc(u.office || 'بدون مكتب')} · ${esc(ROLE_AR[u.role] || u.role || '')}</div></div></li>`).join('') || '<li class="empty">مفيش مستخدمين</li>'}</ul></div>`;
+}
+
 /* ---------- قائمة المشاريع ---------- */
 function viewProjects() {
   const p = state.projects || [];
@@ -579,7 +845,7 @@ function viewProjects() {
       <div class="muted small">${esc(office.name)} · ${esc(ROLE_AR[office.role] || '')}</div>
     </div>
     <div class="row" style="gap:6px">
-      ${(cloudOn() && office.role === 'owner') ? '<a class="btn ghost sm" href="#/team">الفريق</a>' : ''}
+      ${(cloudOn() && office.role === 'owner') ? '<a class="btn ghost sm" href="#/team">الفريق</a><a class="btn ghost sm" href="#/office">الإعدادات</a>' : ''}
       ${canCreate ? '<button class="btn sm" data-act="new-project">+ مشروع</button>' : ''}
     </div>
   </div>
@@ -590,7 +856,9 @@ function viewProjects() {
         <div class="s">${esc(x.location || 'بدون موقع')}</div>
       </div>
       <div class="amount">${nf(x.budget)} <span class="xs muted">${esc(curLabel(x.currency))}</span></div>
-    </li>`).join('')}</ul></div>` : `<div class="card empty">مفيش مشاريع لسه.<br>اضغط "+ مشروع" وابدأ.</div>`}
+    </li>`).join('')}</ul></div>` : (canCreate
+      ? `<div class="card empty">مفيش مشاريع لسه.<br>اضغط "+ مشروع" وابدأ.</div>`
+      : `<div class="card empty">مفيش مشاريع في المكتب ده لسه.<br>صاحب المكتب أو المكتب الفني هو اللي بيضيف المشاريع.</div>`)}
   <div class="notice small">${cloudOn() ? 'عشان تضيف حد على المكتب: افتح «الفريق» وابعتله دعوة بإيميله، وهو بيدخل المكتب أول ما يعمل حساب.' : 'ده وضع تجربة على الجهاز. عشان المشاريع تتشارك مع فريقك، اربط Supabase من <a href="#/setup">الإعداد</a>.'}</div>`;
 }
 
@@ -782,6 +1050,7 @@ function tabSnags() {
           <span class="badge ${s.status}">${s.status === 'open' ? 'مفتوح' : 'اتقفل'}</span>
           <div style="margin-top:6px">
             <button class="btn ghost sm" style="padding:4px 8px" data-act="toggle-snag" data-id="${s.id}" data-status="${s.status === 'open' ? 'closed' : 'open'}">${s.status === 'open' ? 'اتقفل ✓' : 'أعد فتحه'}</button>
+            ${can('del') ? `<button class="btn danger sm" style="padding:4px 8px;margin-top:6px" data-act="del-snag" data-id="${s.id}">حذف</button>` : ''}
           </div>
         </div>
       </li>`).join('')}</ul>` : '<div class="empty">مفيش ملاحظات. أول ما تلاقي حاجة ناقصة سجّلها هنا.</div>'}
@@ -797,7 +1066,7 @@ function tabPhotos() {
   </div>
   ${list.length ? `<div class="gallery" style="margin-top:10px">${list.map(p => `
     <figure><img data-path="${esc(p.path)}" alt="${esc(p.caption || 'صورة موقع')}">
-      <figcaption>${esc(p.caption || dfmt(p.taken_on))}</figcaption></figure>`).join('')}</div>`
+      <figcaption>${esc(p.caption || dfmt(p.taken_on))}${can('del') ? ` · <a href="#" data-act="del-photo" data-id="${p.id}" style="color:var(--bad)">حذف</a>` : ''}</figcaption></figure>`).join('')}</div>`
     : '<div class="card empty">مفيش صور. صوّر الموقع من زرار الرفع.</div>'}`;
 }
 
@@ -823,7 +1092,7 @@ function reportText() {
   if (lastExp.length) {
     lines.push('');
     lines.push('آخر المصاريف:');
-    lastExp.forEach(e => lines.push('• ' + e.category + ': ' + nf(e.amount) + ' ' + cur + ' (' + dfmt(e.spent_on) + ')'));
+    lastExp.forEach(e => lines.push('• ' + e.category + ': ' + nf(e.amount) + ' ' + u + ' (' + dfmt(e.spent_on) + ')'));
   }
   return lines.join('\n');
 }
@@ -863,8 +1132,8 @@ function tabSettings() {
   </div>
   <div class="card">
     <h2>نسخة احتياطية</h2>
-    <div class="small muted">نزّل بيانات المشروع كاملة (JSON) من تاب التقرير. في Supabase المجاني تقدر كمان تنزل نسخة من قاعدة البيانات من Dashboard ← Database ← Backups.</div>
-    <div class="row" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="#/p/${p.id}/report">تصدير JSON</a></div>
+    <div class="small muted">تصدير المشروع كامل (JSON أو CSV) من تاب التقرير. صاحب المكتب يقدر كمان يصدّر كل مشاريع المكتب مرة واحدة من <a href="#/office">إعدادات المكتب</a>.</div>
+    <div class="row" style="gap:8px;margin-top:10px"><a class="btn ghost sm" href="#/p/${p.id}/report">تصدير من التقرير</a></div>
   </div>
   ${can('editProject') ? `<div class="card" style="border-color:#f3c9c9">
     <h2 style="color:var(--bad)">حذف المشروع</h2>
@@ -961,17 +1230,45 @@ async function render() {
 
   if (parts[0] === 'setup') { app.innerHTML = viewSetup(); return; }
 
-  if (!state.profile) { app.innerHTML = viewAuth(); $('#fabbar').innerHTML = ''; return; }
+  if (state.mode === 'reset') { app.innerHTML = viewReset(); $('#fabbar').innerHTML = ''; return; }
 
-  if (!parts.length || parts[0] === 'login') { go('#/projects'); return; }
+  if (!state.profile) {
+    app.innerHTML = (parts[0] === 'recover') ? viewRecover() : viewAuth();
+    $('#fabbar').innerHTML = '';
+    return;
+  }
+
+  if (!parts.length || parts[0] === 'login' || parts[0] === 'recover') { go('#/projects'); return; }
+
+  if (parts[0] === 'office') {
+    if (!state.office || state.office.role !== 'owner') { go('#/projects'); return; }
+    try { state.team = await S().team(); } catch (e) {}
+    try { state.projects = await S().projects(); } catch (e) {}
+    app.innerHTML = viewOffice();
+    $('#fabbar').innerHTML = `<a href="#/projects"><span>${ICON.dash}</span>المشاريع</a>`
+      + `<a href="#/team"><span>${ICON.certs}</span>الفريق</a>`
+      + `<a href="#/office" class="on"><span>${ICON.settings}</span>الإعدادات</a>`;
+    return;
+  }
+
+  if (parts[0] === 'admin') {
+    if (!(state.profile && state.profile.is_super_admin)) { go('#/projects'); return; }
+    await loadAdmin(parts[1], parts[2]);
+    app.innerHTML = viewAdmin();
+    $('#fabbar').innerHTML = `<a href="#/projects"><span>${ICON.dash}</span>المشاريع</a>`
+      + `<a href="#/office"><span>${ICON.settings}</span>إعدادات المكتب</a>`;
+    return;
+  }
 
   if (parts[0] === 'projects') {
     try { state.projects = await S().projects(); } catch (e) { toast(e.message, 'bad'); }
     app.innerHTML = viewProjects();
     const canCreate = ['owner', 'office', 'engineer'].indexOf((state.office && state.office.role) || '') >= 0;
+    const isOwner = !!(state.office && state.office.role === 'owner');
     $('#fabbar').innerHTML = `<a href="#/projects" class="on"><span>${ICON.dash}</span>المشاريع</a>`
       + (canCreate ? '<a href="#" data-act="new-project"><span>${ICON.certs}</span>مشروع جديد</a>' : '')
-      + (state.office && state.office.role === 'owner' ? '<a href="#/team"><span>${ICON.settings}</span>الفريق</a>' : '<a href="#/setup"><span>${ICON.settings}</span>الإعداد</a>');
+      + (isOwner ? '<a href="#/team"><span>${ICON.photos}</span>الفريق</a><a href="#/office"><span>${ICON.settings}</span>الإعدادات</a>'
+                 : '<a href="#/setup"><span>${ICON.settings}</span>الإعداد</a>');
     return;
   }
 
@@ -980,7 +1277,7 @@ async function render() {
     try { state.team = await S().team(); state.invites = await S().invites(); }
     catch (e) { toast(e.message, 'bad'); }
     app.innerHTML = viewTeam();
-    $('#fabbar').innerHTML = `<a href="#/projects"><span>${ICON.dash}</span>المشاريع</a><a href="#/team" class="on"><span>${ICON.settings}</span>الفريق</a>`;
+    $('#fabbar').innerHTML = `<a href="#/projects"><span>${ICON.dash}</span>المشاريع</a><a href="#/team" class="on"><span>${ICON.certs}</span>الفريق</a><a href="#/office"><span>${ICON.settings}</span>الإعدادات</a>`;
     return;
   }
 
@@ -992,6 +1289,7 @@ async function render() {
       if (!state.project || state.project.id !== id) await loadProject(id);
       else if (!state.justLoaded) await loadProject(id);
       state.justLoaded = false;
+      if (!state.project) throw new Error('المشروع مش موجود أو مش من حقك تشوفه');
       app.innerHTML = viewProject();
       hydrateMedia(app);
       $('#fabbar').innerHTML = TABS.filter(t => t[0] !== 'settings' && t[0] !== 'report' && (t[0] !== 'expenses' || can('expenses'))).slice(0, 5)
@@ -1007,9 +1305,28 @@ async function render() {
 
 /* ---------- التحميل الأولي ---------- */
 async function boot() {
+  const hp = authHashParams();
+  if (hp) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (hp.error) {
+      state.mode = '';
+      state.recoverSent = false;
+      state.authErr = (hp.error_code === 'otp_expired' || /expir/i.test(hp.error_description || ''))
+        ? 'لينك إعادة التعيين انتهت صلاحيته أو اتستخدم قبل كده. اطلب لينك جديد.'
+        : 'اللينك ده مش صالح. اطلب لينك جديد.';
+      if (location.hash !== '#/recover') { try { location.hash = '#/recover'; } catch (e) {} }
+    } else if (hp.access_token) {
+      Auth.adopt(hp.access_token, hp.refresh_token, hp.expires_in);
+      state.authErr = '';
+      state.mode = 'reset';
+    }
+  }
   try {
     if (cloudOn()) {
       Auth.load();
+      if (Auth.session && !Auth.session.user) {
+        try { await Auth.fetchUser(); } catch (e) { Auth.save(null); }
+      }
       if (Auth.session && Auth.session.user) {
         try { state.profile = await cloud.me(); } catch (e) { state.profile = null; }
       } else state.profile = null;
@@ -1018,13 +1335,14 @@ async function boot() {
     }
     if (state.profile) {
       try { state.office = await S().officeInfo(); } catch (e) { state.office = null; }
-      state.projects = await S().projects();
+      try { state.projects = await S().projects(); } catch (e) { state.projects = []; }
     }
   } catch (e) {
     state.profile = null;
     console.warn(e);
   }
-  if (!location.hash) location.hash = state.profile ? '#/projects' : '#/login';
+  if (state.mode === 'reset') { await render(); return; }
+  if (!location.hash) location.hash = '#/login';
   await render();
 }
 
@@ -1058,6 +1376,19 @@ function exportCSV() {
   (state.data.snags || []).forEach(s => rows.push(['سناج', dfmt(s.created_at), s.note, s.status === 'open' ? 'مفتوح' : 'اتقفل', '', '', '']));
   const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
   download('project-' + (state.project.name || 'export').replace(/\s+/g, '-') + '.csv', csv, 'text/csv;charset=utf-8');
+}
+function exportOfficeCSV(data) {
+  const rows = [['المشروع', 'النوع', 'التاريخ', 'البيان', 'الكمية/النسبة', 'السعر', 'الإجمالي', 'ملاحظات']];
+  (data.projects || []).forEach(bag => {
+    const pr = bag.project || {};
+    (bag.expenses || []).forEach(e => rows.push([pr.name, 'مصروف', dfmt(e.spent_on), e.category, '', '', e.amount, e.note || '']));
+    (bag.boq || []).forEach(b => rows.push([pr.name, 'حصر', '', b.description, b.qty + ' ' + b.unit, b.unit_price, num(b.qty) * num(b.unit_price), b.code || '']));
+    (bag.payment_certs || []).forEach(c => { const k = certCalc(c); rows.push([pr.name, 'مستخلص', dfmt(c.created_at), 'مستخلص ' + c.number + ' ' + (c.title || ''), c.pct + '%', k.gross, k.net, 'محتجز ' + k.retention]); });
+    (bag.snags || []).forEach(s => rows.push([pr.name, 'سناج', dfmt(s.created_at), s.note, s.status === 'open' ? 'مفتوح' : 'اتقفل', '', '', '']));
+  });
+  const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const nm = (data.office && data.office.name ? data.office.name.replace(/\s+/g, '-') : 'office');
+  download('office-' + nm + '.csv', csv, 'text/csv;charset=utf-8');
 }
 /* =========================================================
    الأزرار والنماذج
@@ -1163,7 +1494,40 @@ document.addEventListener('change', async (e) => {
 async function act(name, id, el) {
   switch (name) {
     case 'signout': await doSignOut(); return;
-    case 'auth-mode': authMode = authMode === 'in' ? 'up' : 'in'; await render(); return;
+    case 'auth-mode': authMode = authMode === 'in' ? 'up' : 'in'; state.authErr = ''; state.recoverSent = false; await render(); return;
+    case 'goto-recover': state.authErr = ''; state.recoverSent = false; go('#/recover'); return;
+    case 'cancel-reset':
+      state.mode = ''; state.authErr = ''; state.recoverSent = false;
+      if (cloudOn()) Auth.save(null);
+      go('#/login'); await render(); return;
+    case 'pw-toggle': {
+      const wrap = el && el.parentElement;
+      const inp = wrap ? wrap.querySelector('input') : null;
+      if (inp) { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.textContent = show ? 'إخفاء' : 'إظهار'; }
+      return;
+    }
+    case 'office-export-json':
+      try { const data = await officeExportAll(); download('office-' + (state.office && state.office.name ? state.office.name.replace(/\s+/g, '-') : 'export') + '.json', JSON.stringify(data, null, 2), 'application/json'); }
+      catch (e) { toast(e.message || 'التصدير فشل', 'bad'); }
+      return;
+    case 'office-export-csv':
+      try { const data = await officeExportAll(); exportOfficeCSV(data); }
+      catch (e) { toast(e.message || 'التصدير فشل', 'bad'); }
+      return;
+    case 'del-project-id':
+      if (!ask('تحذف المشروع ده نهائيًا؟')) return;
+      if (!ask('متأكد؟ كل بيانات المشروع (مصاريف، مستخلصات، حصر، سناج، صور) هتتمسح.')) return;
+      await S().deleteProject(id);
+      state.projects = (state.projects || []).filter(x => x.id !== id);
+      if (state.project && state.project.id === id) state.project = null;
+      toast('اتحذف المشروع', 'ok');
+      await render();
+      return;
+    case 'del-photo':
+      if (!ask('تحذف الصورة دي؟')) return;
+      await S().delPhoto(id); return afterChange('اتحذفت الصورة');
+    case 'admin-office': go('#/admin/o/' + id); return;
+    case 'admin-project': go('#/admin/p/' + id); return;
     case 'close-sheet': closeSheet(); return;
     case 'tab': go('#/p/' + state.project.id + '/' + id); return;
     case 'open-project': go('#/p/' + id); return;
@@ -1252,7 +1616,9 @@ document.addEventListener('submit', async (e) => {
   try {
     const kind = f.dataset.form;
     if (kind === 'auth') {
-      const email = v('email'), pass = v('password');
+      const email = v('email').toLowerCase(), pass = v('password');
+      if (!validEmail(email)) throw new Error('اكتب إيميل صح');
+      if (!pass) throw new Error('اكتب الباسورد');
       if (authMode === 'up') await doSignUp(email, pass, v('name'), v('office'));
       else await doSignIn(email, pass);
       closeSheet(); return;
@@ -1318,6 +1684,52 @@ document.addEventListener('submit', async (e) => {
         await S().addPhoto({ project_id: state.project.id, path: path, caption: v('caption'), taken_on: v('taken_on') || today(), created_by: state.profile.id });
       }
       closeSheet(); await afterChange('اترفعت ' + files.length + ' صورة'); return;
+    }
+    if (kind === 'recover') {
+      const email = v('email').toLowerCase();
+      if (!validEmail(email)) throw new Error('اكتب إيميل صح');
+      if (!cloudOn()) throw new Error('إعادة تعيين الباسورد محتاجة السحابة (Supabase)');
+      await Auth.recover(email);
+      state.recoverSent = true; state.authErr = '';
+      f.reset(); await render(); return;
+    }
+    if (kind === 'reset') {
+      const pass = v('password'), pass2 = v('password2');
+      if (pass.length < PW_MIN) throw new Error('الباسورد لازم ' + PW_MIN + ' حروف على الأقل');
+      if (pass !== pass2) throw new Error('الباسوردين مش متطابقين');
+      if (!cloudOn()) throw new Error('مش متاح في وضع التجربة');
+      await Auth.setPassword(pass);
+      state.mode = ''; state.authErr = '';
+      toast('الباسورد اتغير، أهلاً بيك', 'ok');
+      await boot(); return;
+    }
+    if (kind === 'account') {
+      const nm = v('full_name');
+      if (!nm) throw new Error('اكتب اسمك');
+      await S().updateProfile({ full_name: nm });
+      state.profile = Object.assign({}, state.profile, { full_name: nm });
+      setWho();
+      toast('اتحفظ الاسم', 'ok');
+      await render(); return;
+    }
+    if (kind === 'password') {
+      const oldPass = v('old_password'), pass = v('password'), pass2 = v('password2');
+      if (pass.length < PW_MIN) throw new Error('الباسورد الجديد لازم ' + PW_MIN + ' حروف على الأقل');
+      if (pass !== pass2) throw new Error('الباسوردين مش متطابقين');
+      if (!cloudOn()) throw new Error('مش متاح في وضع التجربة');
+      await Auth.checkPassword((state.profile || {}).email || '', oldPass);
+      await Auth.setPassword(pass);
+      f.reset();
+      toast('الباسورد اتغير', 'ok');
+      return;
+    }
+    if (kind === 'office-name') {
+      const nm = v('name');
+      if (!nm) throw new Error('اكتب اسم المكتب');
+      await S().renameOffice(nm);
+      state.office = Object.assign({}, state.office, { name: nm });
+      toast('اتحفظ اسم المكتب', 'ok');
+      await render(); return;
     }
     if (kind === 'invite') {
       if (!v('email')) throw new Error('اكتب إيميل العضو');
