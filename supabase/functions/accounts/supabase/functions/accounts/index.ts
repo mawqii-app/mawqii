@@ -11,6 +11,22 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// مفاتيح Supabase الجديدة بتيجي كـ JSON dictionary؛ بناخد المفتاح الافتراضي
+function pickKey(envName: string, legacyName: string): string {
+  const raw = Deno.env.get(envName);
+  if (raw) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === "object") {
+        if (typeof obj.default === "string") return obj.default;
+        const vals = Object.values(obj).filter((v) => typeof v === "string") as string[];
+        if (vals.length) return vals[0];
+      }
+    } catch { /* مش JSON، نكمل */ }
+  }
+  return Deno.env.get(legacyName) || "";
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -36,8 +52,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   const SB_URL = Deno.env.get("SUPABASE_URL")!;
-  const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-  const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const ANON = pickKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+  const SERVICE = pickKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
   const admin = createClient(SB_URL, SERVICE, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -50,35 +66,34 @@ Deno.serve(async (req) => {
   }
   const action = String(body.action || "");
 
+  try { sk = JSON.parse(rawS); } catch { sk = "notjson"; }
+    try { pk = JSON.parse(rawP); } catch { pk = "notjson"; }
+    return json({ skKeys: sk && typeof sk === "object" ? Object.keys(sk) : sk, pkKeys: pk && typeof pk === "object" ? Object.keys(pk) : pk, svcLen: SERVICE.length, anonLen: ANON.length, same: SERVICE === ANON, legacyLen: (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "").length, svcHead: SERVICE.slice(0, 10), anonHead: ANON.slice(0, 10) });
+  }
+
   try {
     if (action === "signup") {
-      const n = normPhone(body.phone);
-      if (!n) return json({ error: "اكتب رقم موبايل مصري صح (01xxxxxxxxx)" }, 400);
+      const ident = String(body.email || "").trim().toLowerCase();
+      const phone = normPhone(body.phone);
+      if (!ident && !phone) return json({ error: "اكتب إيميل أو رقم موبايل صح" }, 400);
+      if (ident && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ident)) return json({ error: "اكتب إيميل صح" }, 400);
       const password = String(body.password || "");
       if (password.length < 6) return json({ error: "الباسورد لازم 6 حروف على الأقل" }, 400);
       const office = String(body.office || "").trim();
       const fullName = String(body.full_name || "").trim();
-
-      const { data: dup } = await admin
-        .from("profiles")
-        .select("id")
-        .eq("phone", canon(n))
-        .maybeSingle();
-      if (dup) return json({ error: "الرقم ده متسجل بالفعل، سجّل دخول" }, 409);
+      const em = ident || phoneEmail(phone);
+      const meta: Record<string, string> = { full_name: fullName, office };
+      if (phone) meta.phone = canon(phone);
 
       const { data: created, error } = await admin.auth.admin.createUser({
-        email: phoneEmail(n),
-        password,
-        email_confirm: true,
-        user_metadata: { phone: canon(n), full_name: fullName, office },
+        email: em, password, email_confirm: true, user_metadata: meta,
       });
       if (error) {
         const msg = /already|registered|exists/i.test(error.message)
-          ? "الرقم ده متسجل بالفعل، سجّل دخول"
-          : error.message;
+          ? "الحساب ده متسجل بالفعل، سجّل دخول" : error.message;
         return json({ error: msg }, 400);
       }
-      return json({ ok: true, user_id: created.user?.id, phone: canon(n) });
+      return json({ ok: true, user_id: created.user?.id, login: em });
     }
 
     const authHeader = req.headers.get("Authorization") || "";
@@ -91,57 +106,50 @@ Deno.serve(async (req) => {
     const caller = userData?.user;
     if (userErr || !caller) return json({ error: "انتهت الجلسة، سجّل دخول تاني" }, 401);
 
-    const { data: mem } = await admin
+    const { data: mem, error: memErr } = await asUser
       .from("office_members")
       .select("office_id, role")
       .eq("user_id", caller.id)
+      .limit(1)
       .maybeSingle();
+    if (memErr) return json({ error: "مش قادر أتأكد من عضويتك: " + memErr.message }, 500);
     if (!mem || mem.role !== "owner") return json({ error: "الإجراء ده لصاحب المكتب بس" }, 403);
 
     if (action === "add-member") {
-      const n = normPhone(body.phone);
-      if (!n) return json({ error: "اكتب رقم موبايل مصري صح (01xxxxxxxxx)" }, 400);
+      const emailIn = String(body.email || "").trim().toLowerCase();
+      const phoneIn = normPhone(body.phone);
+      if (!emailIn && !phoneIn) return json({ error: "اكتب إيميل أو رقم موبايل صح" }, 400);
+      if (emailIn && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailIn)) return json({ error: "اكتب إيميل صح" }, 400);
       const password = String(body.password || "");
       if (password.length < 6) return json({ error: "الباسورد لازم 6 حروف على الأقل" }, 400);
       const role = String(body.role || "");
       if (!ROLES.includes(role)) return json({ error: "الدور غير معروف" }, 400);
       const fullName = String(body.full_name || "").trim();
+      const em = emailIn || phoneEmail(phoneIn);
+      const meta: Record<string, string> = { full_name: fullName };
+      if (phoneIn) meta.phone = canon(phoneIn);
 
-      const { data: dup } = await admin
-        .from("profiles")
-        .select("id")
-        .eq("phone", canon(n))
-        .maybeSingle();
-      if (dup) return json({ error: "الرقم ده متسجل بالفعل ومش في مكتبك" }, 409);
-
-      const em = phoneEmail(n);
-      const { error: invErr } = await admin
-        .from("office_invites")
-        .insert({ office_id: mem.office_id, email: em, role, invited_by: caller.id });
+      const { error: invErr } = await asUser.rpc("office_invite_upsert", { p_email: em, p_role: role });
       if (invErr) {
-        if (invErr.code === "23505") return json({ error: "الرقم ده متدعى قبل كده" }, 409);
         return json({ error: "مش قادر أجهز الإضافة: " + invErr.message }, 500);
       }
 
       const { data: created, error } = await admin.auth.admin.createUser({
-        email: em,
-        password,
-        email_confirm: true,
-        user_metadata: { phone: canon(n), full_name: fullName },
+        email: em, password, email_confirm: true, user_metadata: meta,
       });
       if (error) {
-        await admin.from("office_invites").delete().eq("email", em);
-        const msg = /already|registered|exists/i.test(error.message)
-          ? "الرقم ده متسجل بالفعل"
-          : error.message;
+        await asUser.rpc("office_cancel_invite", { p_email: em });
+        const msg = /already|registered|exists/i.test(error.message) ? "الحساب ده متسجل بالفعل" : error.message;
         return json({ error: msg }, 400);
       }
       const newId = created.user?.id;
-      await admin
-        .from("office_members")
-        .upsert({ office_id: mem.office_id, user_id: newId, role }, { onConflict: "office_id,user_id" });
-      await admin.from("office_invites").delete().eq("email", em);
-      return json({ ok: true, user_id: newId, phone: canon(n), role });
+      // التريجر بياخد الدعوة ويضم العضو للمكتب بالدور؛ بنتأكد وننضف
+      const { data: got } = await asUser
+        .from("office_members").select("user_id, role")
+        .eq("office_id", mem.office_id).eq("user_id", newId).maybeSingle();
+      await asUser.rpc("office_cancel_invite", { p_email: em });
+      if (!got) return json({ error: "الحساب اتعمل بس مش اتضاف للمكتب، جرّب تاني" }, 500);
+      return json({ ok: true, user_id: newId, login: em, role: got.role });
     }
 
     if (action === "reset-password") {
@@ -149,7 +157,7 @@ Deno.serve(async (req) => {
       if (password.length < 6) return json({ error: "الباسورد لازم 6 حروف على الأقل" }, 400);
       const target = String(body.user_id || "");
       if (!target) return json({ error: "العضو مش محدد" }, 400);
-      const { data: tm } = await admin
+      const { data: tm } = await asUser
         .from("office_members")
         .select("office_id")
         .eq("user_id", target)
