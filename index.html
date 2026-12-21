@@ -163,6 +163,29 @@ const dfmt = (d) => {
 };
 const num = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
 
+/* ---------- أرقام الموبايل (مصر) ---------- */
+const PHONE_DOMAIN = '@phone.mawqii.local';
+function normPhone(v) {
+  let s = String(v == null ? '' : v).replace(/[^\d+]/g, '');
+  if (s.charAt(0) === '+') s = s.slice(1);
+  if (s.indexOf('00') === 0) s = s.slice(2);
+  if (s.indexOf('20') === 0 && s.length >= 12) s = s.slice(2);
+  if (s.charAt(0) === '0') s = s.slice(1);
+  if (!/^1[0125]\d{8}$/.test(s)) return '';
+  return s;
+}
+const fmtPhone = (v) => { const n = normPhone(v); return n ? '0' + n : String(v == null ? '' : v); };
+const phoneEmail = (v) => { const n = normPhone(v); return n ? ('20' + n + PHONE_DOMAIN) : ''; };
+const loginEmail = (v) => {
+  const t = String(v == null ? '' : v).trim();
+  return t.indexOf('@') >= 0 ? t.toLowerCase() : phoneEmail(t);
+};
+const myAuthEmail = () => {
+  const p = state.profile || {};
+  return p.email || phoneEmail(p.phone) || '';
+};
+const shownPhone = (o) => (o && (o.phone ? fmtPhone(o.phone) : (o.email || ''))) || '';
+
 /* ---------- الإعدادات (Supabase) ---------- */
 const BUILTIN = { url: 'https://gacosfygxsowlrwpvpjg.supabase.co', key: 'sb_publishable_RuiAjxgTGKtybWLxbUTACg_0nxqD_Ph' };
 function readCfg() {
@@ -232,6 +255,22 @@ async function sbFetch(path, opt) {
     const err = new Error(arErr(raw, res.status)); err.status = res.status; err.data = data; throw err;
   }
   return data;
+}
+
+/* ---------- دالة الحسابات على السيرفر (إضافة عضو / تصفير باسورد) ---------- */
+async function fnCall(action, payload) {
+  if (!cloudOn()) throw new Error('الإجراء ده محتاج السحابة');
+  const token = await Auth.token();
+  const res = await fetch(CFG.url + '/functions/v1/accounts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + token },
+    body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+  });
+  const txt = await res.text();
+  let d = null;
+  try { d = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!res.ok || (d && d.error)) throw new Error((d && d.error) || arErr('', res.status));
+  return d || {};
 }
 
 const Auth = {
@@ -369,8 +408,8 @@ const cloud = {
   async members(pid) {
     const off = state.office && state.office.id;
     if (!off) return [];
-    const r = await API.get('office_members', 'select=user_id,role,profiles(full_name,email)&office_id=eq.' + off);
-    return (r || []).map(m => ({ user_id: m.user_id, role: m.role, full_name: (m.profiles && m.profiles.full_name) || '', email: (m.profiles && m.profiles.email) || '' }));
+    const r = await API.get('office_members', 'select=user_id,role,profiles(full_name,email,phone)&office_id=eq.' + off);
+    return (r || []).map(m => ({ user_id: m.user_id, role: m.role, full_name: (m.profiles && m.profiles.full_name) || '', email: (m.profiles && m.profiles.email) || '', phone: (m.profiles && m.profiles.phone) || '' }));
   },
   async addMember(pid, email, role) { return API.rpc('office_invite', { p_email: email, p_role: role }); },
   async removeMember(pid, userId) { return API.rpc('office_remove', { p_user: userId }); },
@@ -486,28 +525,38 @@ const local = {
 const S = () => (cloudOn() ? cloud : local);
 
 /* ---------- الدخول ---------- */
-async function doSignIn(email, password) {
-  if (cloudOn()) { await Auth.signIn(email, password); }
+async function doSignIn(identifier, password) {
+  const em = loginEmail(identifier);
+  if (!em) throw new Error('اكتب رقم موبايل صح (01xxxxxxxxx)');
+  if (cloudOn()) { await Auth.signIn(em, password); }
   else {
     const d = local.read();
-    const entry = Object.entries(d.users).find(([id, u]) => (u.email || '').toLowerCase() === email.trim().toLowerCase());
-    if (!entry) throw new Error('مفيش حساب بالإيميل ده. اضغط "حساب جديد".');
+    const entry = Object.entries(d.users).find(([id, u]) => (u.email || '').toLowerCase() === em);
+    if (!entry) throw new Error('مفيش حساب بالرقم ده. اضغط "حساب جديد".');
     if (entry[1].password !== password) throw new Error('الباسورد غلط');
     d.session = entry[0]; local.write(d);
   }
   await boot();
 }
-async function doSignUp(email, password, name, office) {
+async function doSignUp(ident, password, name, office) {
+  const idf = String(ident == null ? '' : ident).trim();
+  const isMail = idf.indexOf('@') >= 0;
+  const n = isMail ? '' : normPhone(idf);
+  if (isMail ? !validEmail(idf) : !n) throw new Error('اكتب رقم موبايل صح (01xxxxxxxxx) أو إيميل صح');
   if (password.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
   if (!name.trim()) throw new Error('اكتب اسمك');
+  const em = isMail ? idf.toLowerCase() : phoneEmail(n);
   if (cloudOn()) {
-    const d = await Auth.signUp(email, password, name, office);
-    if (!d || !d.access_token) { await Auth.signIn(email, password); }
+    const payload = isMail
+      ? { email: em, password: password, full_name: name.trim(), office: office || '' }
+      : { phone: fmtPhone(n), password: password, full_name: name.trim(), office: office || '' };
+    await fnCall('signup', payload);
+    await Auth.signIn(em, password);
   } else {
     const d = local.read();
-    if (Object.values(d.users).some(u => (u.email || '').toLowerCase() === email.trim().toLowerCase())) throw new Error('الإيميل ده مسجل بالفعل');
+    if (Object.values(d.users).some(u => (u.email || '').toLowerCase() === em)) throw new Error('الرقم ده مسجل بالفعل');
     const id = uid();
-    d.users[id] = { id: id, email: email.trim(), password: password, full_name: name.trim(), role: 'office' };
+    d.users[id] = { id: id, email: em, phone: '20' + n, password: password, full_name: name.trim(), role: 'office' };
     d.session = id; local.write(d);
   }
   await boot();
@@ -599,20 +648,20 @@ function viewAuth() {
     </div>
     ${demo ? `<div class="notice">وضع تجربة محلي: البيانات بتتخزن على الجهاز ده بس ومش بتتشارك. لما تحط مفاتيح Supabase من <a href="#/setup">الإعداد</a> بيشتغل التطبيق بكل حسابات وأعضاء ومشاركة.</div>` : ''}
     <form data-form="auth" novalidate>
-      ${authMode === 'up' ? `
-        <label>الاسم</label><input name="name" autocomplete="name" placeholder="م. أحمد">
-        <label>اسم المكتب</label><input name="office" placeholder="اسم مكتبك أو شركتك">
-        <div class="xs muted" style="margin-top:4px">لو جالك دعوة من مكتب، سيب الخانة دي فاضية وهتدخل مكتب صاحب الدعوة على طول.</div>
-        <div class="notice small" style="margin:10px 0 4px">
-          <b>قبل ما تسجل:</b> البيانات اللي بتتسجل جوه أي مشروع (مصاريف، مستخلصات، حصر، سناج، صور) بيشوفها صاحب المكتب اللي المشروع تابع له، وباقي أعضاء المكتب حسب دورهم.
-        </div>` : ''}
-      <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
+      ${authMode === 'up' ? `<label>الاسم</label><input name="name" autocomplete="name" placeholder="م. أحمد">` : ''}
+      <label>رقم الموبايل أو الإيميل</label><input name="ident" type="text" autocomplete="username" dir="ltr" placeholder="01xxxxxxxxx أو you@example.com" required>
       <label>الباسورد</label>
       <div class="pwwrap">
         <input name="password" type="password" autocomplete="${authMode === 'up' ? 'new-password' : 'current-password'}" dir="ltr" placeholder="••••••" required>
         <button type="button" class="pwtoggle" data-act="pw-toggle">إظهار</button>
       </div>
-      ${authMode === 'up' ? '<div class="xs muted" style="margin-top:6px">6 حروف على الأقل.</div>' : ''}
+      <div class="xs muted" style="margin-top:6px">6 حروف على الأقل.</div>
+      ${authMode === 'up' ? `
+        <label>اسم المكتب</label><input name="office" placeholder="اسم مكتبك أو شركتك">
+        <div class="xs muted" style="margin-top:4px">لو صاحب مكتب ضافك برقمك، سيب الخانة دي فاضية وهتدخل مكتبه على طول.</div>
+        <div class="notice small" style="margin:10px 0 4px">
+          <b>قبل ما تسجل:</b> البيانات اللي بتتسجل جوه أي مشروع (مصاريف، مستخلصات، حصر، سناج، صور) بيشوفها صاحب المكتب اللي المشروع تابع له، وباقي أعضاء المكتب حسب دورهم.
+        </div>` : ''}
       <button class="btn block" style="margin-top:14px">${authMode === 'up' ? 'إنشاء حساب' : 'دخول'}</button>
     </form>
     <div class="center small" style="margin-top:12px">
@@ -628,14 +677,20 @@ function viewRecover() {
   return `<div class="card" style="margin-top:26px">
     <a href="#/login" class="backlink">→ رجوع للدخول</a>
     <h1>نسيت الباسورد</h1>
-    <div class="muted small">اكتب إيميل حسابك، وهنبعتلك لينك تعمل بيه باسورد جديد.</div>
-    ${state.authErr ? `<div class="notice bad">${esc(state.authErr)}</div>` : ''}
-    ${state.recoverSent ? `<div class="notice ok">لو الإيميل ده مسجل عندنا، هيوصلك لينك إعادة تعيين خلال دقيقة. افتح الرسالة واضغط اللينك، واللينك صالح لمدة ساعة. لو مش لقيته، بص في الـSpam.</div>` : ''}
-    <form data-form="recover" novalidate>
-      <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
-      <button class="btn block" style="margin-top:12px">ابعت لينك إعادة التعيين</button>
-    </form>
-    <div class="xs muted" style="margin-top:10px">مش شرط الإيميل يكون مسجل: بنرد بنفس الرد في الحالتين عشان محدش يعرف مين مسجل عندنا.</div>
+    <div class="notice">
+      <b>الباسورد بيتغير من صاحب المكتب.</b><br>
+      كلم صاحب المكتب وهو يعمل لك باسورد جديد من شاشة الفريق في ثانية، وانت تدخل بيه وتغيّره بعد كده من إعدادات المكتب.
+    </div>
+    <details style="margin-top:14px">
+      <summary class="small muted" style="cursor:pointer">عندك إيميل حقيقي مسجل على حسابك؟</summary>
+      ${state.authErr ? `<div class="notice bad">${esc(state.authErr)}</div>` : ''}
+      ${state.recoverSent ? `<div class="notice ok">لو الإيميل ده مسجل عندنا، هيوصلك لينك إعادة تعيين خلال دقيقة. اللينك صالح لمدة ساعة. لو مش لقيته، بص في الـSpam.</div>` : ''}
+      <form data-form="recover" novalidate>
+        <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
+        <button class="btn block" style="margin-top:12px">ابعت لينك إعادة التعيين</button>
+      </form>
+      <div class="xs muted" style="margin-top:10px">الحسابات اللي بتتضاف بالرقم بس مالهاش إيميل، فمفيش لينك بيوصلها.</div>
+    </details>
   </div>`;
 }
 
@@ -701,19 +756,19 @@ function viewOffice() {
     <div class="row between"><h2>الأعضاء والأدوار</h2><a class="btn ghost sm" href="#/team">إدارة الفريق</a></div>
     <div class="small muted" style="margin-top:6px">${ms.length ? ms.length + ' عضو في المكتب' : 'لسه مفيش أعضاء غيرك'}</div>
     <ul class="list" style="margin-top:8px">${ms.slice(0, 4).map(m => `<li class="item" style="padding:8px 0">
-      <div class="grow"><div class="t">${esc(m.full_name || m.email)}</div><div class="s">${esc(m.email)}</div></div>
+      <div class="grow"><div class="t">${esc(m.full_name || shownPhone(m))}</div><div class="s" dir="ltr">${esc(shownPhone(m))}</div></div>
       <span class="badge draft">${esc(ROLE_AR[m.role] || m.role)}</span></li>`).join('')}</ul>
-    <div class="xs muted" style="margin-top:6px">الدعوة بالإيميل بس: العضو بيعمل حسابه ويكتب باسوره بنفسه، وانت مش بتشوف ولا بتحدد باسورد حد.</div>
+    <div class="xs muted" style="margin-top:6px">انت اللي بتضيف الأعضاء برقم موبايلهم وباسورد مؤقت من شاشة الفريق.</div>
   </div>
 
   <div class="card">
     <h2>حسابي</h2>
     <form data-form="account" novalidate>
       <label>الاسم</label><input name="full_name" value="${esc(pf.full_name || '')}" required>
-      <label>الإيميل</label><input value="${esc(pf.email || '')}" dir="ltr" disabled>
+      <label>رقم الموبايل</label><input value="${esc(shownPhone(pf))}" dir="ltr" disabled>
       <button class="btn block" style="margin-top:10px">حفظ الاسم</button>
     </form>
-    <div class="xs muted" style="margin-top:6px">الإيميل ثابت ومش بيتغير من هنا.</div>
+    <div class="xs muted" style="margin-top:6px">رقم الموبايل هو اللي بتدخل بيه، وبيتغير من الإدارة بس.</div>
   </div>
 
   <div class="card">
@@ -837,11 +892,11 @@ function viewAdmin() {
   </div>
   <div class="card tight"><div style="padding:12px 14px 6px"><h2>المكاتب</h2></div>
     <ul class="list">${offs.map(o => `<li class="item" data-act="admin-office" data-id="${o.office_id}" style="cursor:pointer">
-      <div class="grow"><div class="t">${esc(o.name)}</div><div class="s">${esc(o.owner_email || 'بدون مالك')} · ${o.members} عضو · ${o.projects} مشروع</div></div>
+      <div class="grow"><div class="t">${esc(o.name)}</div><div class="s" dir="ltr">${esc(o.owner_contact || 'بدون مالك')} · ${o.members} عضو · ${o.projects} مشروع</div></div>
       <span class="pill">›</span></li>`).join('') || '<li class="empty">مفيش مكاتب</li>'}</ul></div>
   <div class="card tight"><div style="padding:12px 14px 6px"><h2>المستخدمين</h2></div>
     <ul class="list">${usrs.map(u => `<li class="item">
-      <div class="grow"><div class="t">${esc(u.full_name || u.email)}</div><div class="s">${esc(u.email)} · ${esc(u.office || 'بدون مكتب')} · ${esc(ROLE_AR[u.role] || u.role || '')}</div></div></li>`).join('') || '<li class="empty">مفيش مستخدمين</li>'}</ul></div>`;
+      <div class="grow"><div class="t">${esc(u.full_name || shownPhone(u))}</div><div class="s" dir="ltr">${esc(shownPhone(u) || 'بدون رقم')} · ${esc(u.office || 'بدون مكتب')} · ${esc(ROLE_AR[u.role] || u.role || '')}</div></div></li>`).join('') || '<li class="empty">مفيش مستخدمين</li>'}</ul></div>`;
 }
 
 /* ---------- قائمة المشاريع ---------- */
@@ -1135,7 +1190,7 @@ function tabSettings() {
   <div class="card">
     <div class="row between"><h2>الفريق</h2>${(state.office && state.office.role === 'owner') ? '<a class="btn sm" href="#/team">إدارة الفريق</a>' : ''}</div>
     <ul class="list" style="margin-top:8px">${ms.map(m => `<li class="item" style="padding:10px 0">
-      <div class="grow"><div class="t">${esc(m.full_name || m.email)}</div><div class="s">${esc(m.email)}</div></div>
+      <div class="grow"><div class="t">${esc(m.full_name || shownPhone(m))}</div><div class="s" dir="ltr">${esc(shownPhone(m))}</div></div>
       <span class="badge draft">${esc(ROLE_AR[m.role] || m.role)}</span>
     </li>`).join('') || '<li class="empty">مفيش أعضاء غيرك</li>'}</ul>
     <div class="xs muted" style="margin-top:6px">الأعضاء والأدوار بتتظبط من شاشة الفريق، وبتسري على كل مشاريع المكتب.</div>
@@ -1158,7 +1213,6 @@ function tabSettings() {
 function viewTeam() {
   const o = state.office || {};
   const ms = state.team || [];
-  const inv = state.invites || [];
   const roleOpts = (cur) => ['office', 'engineer', 'client', 'contractor']
     .map(r => `<option value="${r}" ${r === cur ? 'selected' : ''}>${ROLE_AR[r]}</option>`).join('');
   return `<div class="row between" style="margin:16px 0 4px">
@@ -1166,27 +1220,35 @@ function viewTeam() {
     <a class="btn ghost sm" href="#/projects">المشاريع</a>
   </div>
   <div class="card">
-    <h2>دعوة عضو جديد</h2>
-    <form data-form="invite">
-      <label>إيميل العضو</label><input name="email" type="email" dir="ltr" placeholder="eng@example.com" required>
+    <h2>إضافة عضو جديد</h2>
+    <form data-form="add-member" novalidate>
+      <label>اسم العضو</label><input name="name" autocomplete="off" placeholder="م. محمد">
+      <label>إيميل العضو</label><input name="ident" type="email" dir="ltr" placeholder="eng@example.com" required>
+      <label>الباسورد اللي هتدخله بيه</label>
+      <div class="pwwrap">
+        <input name="password" type="password" autocomplete="new-password" dir="ltr" placeholder="••••••" required>
+        <button type="button" class="pwtoggle" data-act="pw-toggle">إظهار</button>
+      </div>
       <label>دوره في المكتب</label><select name="role">${roleOpts('engineer')}</select>
-      <button class="btn block" style="margin-top:12px">ابعت الدعوة</button>
+      <button class="btn block" style="margin-top:12px">أضف العضو</button>
     </form>
-    <div class="xs muted" style="margin-top:8px">الدعوة بتتفعّل أول ما يعمل حساب في التطبيق بنفس الإيميل، وبيدخل المكتب على طول بالدور اللي اخترته.</div>
-    ${inv.length ? `<div style="margin-top:14px"><h2 style="font-size:14px">دعوات مستنية</h2><ul class="list">${inv.map(i => `<li class="item"><div class="grow"><div class="t">${esc(i.email)}</div><div class="s">${esc(ROLE_AR[i.role] || i.role)}</div></div><button class="btn danger sm" data-act="cancel-invite" data-id="${esc(i.email)}">إلغاء</button></li>`).join('')}</ul></div>` : ''}
+    <div class="xs muted" style="margin-top:8px">الحساب بيتعمل مؤكد على طول من غير أي إيميل. انت بتحدد الباسورد وتقوله عليه، وهو يقدر يغيّره بعد الدخول.</div>
   </div>
   <div class="card">
     <h2>الأعضاء</h2>
     <ul class="list">${ms.map(m => `<li class="item" style="align-items:flex-start;gap:8px">
       <div class="grow">
-        <div class="t">${esc(m.full_name || m.email)}${m.user_id === state.profile.id ? ' (انت)' : ''}</div>
-        <div class="s">${esc(m.email)}</div>
+        <div class="t">${esc(m.full_name || shownPhone(m))}${m.user_id === state.profile.id ? ' (انت)' : ''}</div>
+        <div class="s" dir="ltr">${esc(shownPhone(m))}</div>
         <div class="xs muted">${m.records_count || 0} سجل · انضم ${dfmt(m.joined_at)}</div>
       </div>
       ${(m.role === 'owner' || m.user_id === state.profile.id)
         ? `<span class="badge draft">${esc(ROLE_AR[m.role] || m.role)}</span>`
-        : `<select data-act="set-role" data-id="${m.user_id}" style="width:auto;min-width:110px">${roleOpts(m.role)}</select>
-           <button class="btn danger sm" data-act="remove-member" data-id="${m.user_id}">إزالة</button>`}
+        : `<div style="display:flex;flex-direction:column;gap:6px;align-items:stretch">
+             <select data-act="set-role" data-id="${m.user_id}" style="width:auto;min-width:110px">${roleOpts(m.role)}</select>
+             <button class="btn ghost sm" data-act="member-pw" data-id="${m.user_id}">باسورد جديد</button>
+             <button class="btn danger sm" data-act="remove-member" data-id="${m.user_id}">إزالة</button>
+           </div>`}
     </li>`).join('') || '<li class="empty">مفيش أعضاء</li>'}</ul>
     <div class="xs muted" style="margin-top:8px">لو شلت عضو، بيتشال وصوله لكل مشاريع المكتب وبياناتها على طول.</div>
   </div>`;
@@ -1557,6 +1619,18 @@ async function act(name, id, el) {
       await S().removeMember(null, id);
       toast('اتشال من المكتب', 'ok');
       return refreshTeam();
+    case 'member-pw':
+      openSheet('باسورد جديد للعضو', `<form id="sheet-form" data-form="member-pw" data-uid="${esc(id)}">
+        <div class="small muted">اكتب باسورد جديد للعضو. هيدخل بيه على طول، ومن غير ما يعرف القديم.</div>
+        <label>الباسورد الجديد</label>
+        <div class="pwwrap">
+          <input name="password" type="password" autocomplete="new-password" dir="ltr" required>
+          <button type="button" class="pwtoggle" data-act="pw-toggle">إظهار</button>
+        </div>
+        <label>تأكيد الباسورد</label><input name="password2" type="password" autocomplete="new-password" dir="ltr" required>
+        <div class="xs muted" style="margin-top:6px">6 حروف على الأقل.</div>
+      </form>`);
+      return;
     case 'cancel-invite':
       if (!ask('تلغي الدعوة دي؟')) return;
       await S().cancelInvite(id);
@@ -1626,11 +1700,11 @@ document.addEventListener('submit', async (e) => {
   try {
     const kind = f.dataset.form;
     if (kind === 'auth') {
-      const email = v('email').toLowerCase(), pass = v('password');
-      if (!validEmail(email)) throw new Error('اكتب إيميل صح');
+      const idf = v('ident'), pass = v('password');
+      if (!loginEmail(idf)) throw new Error('اكتب رقم موبايل صح (01xxxxxxxxx) أو إيميل صح');
       if (!pass) throw new Error('اكتب الباسورد');
-      if (authMode === 'up') await doSignUp(email, pass, v('name'), v('office'));
-      else await doSignIn(email, pass);
+      if (authMode === 'up') await doSignUp(idf, pass, v('name'), v('office'));
+      else await doSignIn(idf, pass);
       closeSheet(); return;
     }
     if (kind === 'setup') {
@@ -1727,7 +1801,7 @@ document.addEventListener('submit', async (e) => {
       if (pass.length < PW_MIN) throw new Error('الباسورد الجديد لازم ' + PW_MIN + ' حروف على الأقل');
       if (pass !== pass2) throw new Error('الباسوردين مش متطابقين');
       if (!cloudOn()) throw new Error('مش متاح في وضع التجربة');
-      await Auth.checkPassword((state.profile || {}).email || '', oldPass);
+      await Auth.checkPassword(myAuthEmail(), oldPass);
       await Auth.setPassword(pass);
       f.reset();
       toast('الباسورد اتغير', 'ok');
@@ -1741,12 +1815,30 @@ document.addEventListener('submit', async (e) => {
       toast('اتحفظ اسم المكتب', 'ok');
       await render(); return;
     }
-    if (kind === 'invite') {
-      if (!v('email')) throw new Error('اكتب إيميل العضو');
-      await S().addMember(null, v('email'), v('role'));
+    if (kind === 'add-member') {
+      const idf = v('ident').toLowerCase();
+      if (!validEmail(idf)) throw new Error('اكتب إيميل صح');
+      const pass = v('password');
+      if (pass.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
+      await fnCall('add-member', { email: idf, password: pass, role: v('role'), full_name: v('name') });
+      const shown = idf;
       f.reset();
-      toast('تمت الدعوة', 'ok');
+      closeSheet();
+      openSheet('العضو اتضاف', `<div class="notice ok">الحساب اتعمل مؤكد على طول. ابعت البيانات دي للعضو:</div>
+        <div class="card tight" style="margin-top:10px"><div class="small muted">الدخول</div><div style="font-weight:700;font-size:16px" dir="ltr">${esc(shown)}</div>
+        <div class="small muted" style="margin-top:8px">الباسورد</div><div style="font-weight:700;font-size:16px" dir="ltr">${esc(pass)}</div></div>
+        <div class="xs muted" style="margin-top:8px">العضو يدخل بالرقم والباسورد، ويقدر يغيّر الباسورد من إعدادات المكتب.</div>`,
+        '<button type="button" class="btn" data-act="close-sheet">تمام</button>');
       await refreshTeam();
+      return;
+    }
+    if (kind === 'member-pw') {
+      const pass = v('password'), pass2 = v('password2');
+      if (pass.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
+      if (pass !== pass2) throw new Error('الباسوردين مش متطابقين');
+      await fnCall('reset-password', { user_id: f.dataset.uid, password: pass });
+      closeSheet();
+      toast('الباسورد اتغير', 'ok');
       return;
     }
     if (kind === 'member') {
