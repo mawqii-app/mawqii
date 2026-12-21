@@ -1,17 +1,20 @@
 {
+  "id": "/mawqii/",
   "name": "موقعي — إدارة مواقع الإنشاءات",
   "short_name": "موقعي",
   "description": "مصاريف، مستخلصات، حصر، سناج، صور، وتقرير واتساب لمواقع الإنشاءات.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/mawqii/",
+  "scope": "/mawqii/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#f2f4f3",
   "theme_color": "#0d4f4a",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/mawqii/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/mawqii/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/mawqii/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/mawqii/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
   ]
 }
