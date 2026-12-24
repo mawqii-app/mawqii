@@ -1862,7 +1862,7 @@ document.addEventListener('submit', async (e) => {
       if (!code) throw new Error('اكتب كود الاستعادة');
       if (pass.length < PW_MIN) throw new Error('الباسورد لازم ' + PW_MIN + ' حروف على الأقل');
       if (pass !== pass2) throw new Error('الباسوردين مش متطابقين');
-      await API.rpc('reset_password_with_code', { p_phone: ph, p_code: code, p_new_password: pass });
+      await sbFetch('/rest/v1/rpc/reset_password_with_code', { method: 'POST', body: { p_phone: ph, p_code: code, p_new_password: pass } });
       state.authErr = '';
       f.reset();
       openSheet('الباسورد اتغير', '<div class="notice ok">تقدر تدخل دلوقتي بالباسورد الجديد.</div>',
