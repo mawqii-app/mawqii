@@ -1,5 +1,5 @@
 /* موقعي — Service Worker: يشتغل أوفلاين، والتحديثات بتوصل فعلًا */
-const CACHE = 'mawqii-v4';
+const CACHE = 'mawqii-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
   // فتح التطبيق: من الشبكة الأول عشان أي تحديث يوصل، ولو مفيش نت نرجع للمحفوظ
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
