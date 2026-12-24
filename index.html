@@ -292,8 +292,8 @@ const Auth = {
       else { sessionStorage.setItem('civ_session', raw); localStorage.removeItem('civ_session'); }
     } catch (e) {}
   },
-  async signUp(email, password, name, office) {
-    const d = await sbFetch('/auth/v1/signup', { method: 'POST', body: { email: email, password: password, data: { full_name: name, office: office } } });
+  async signUp(email, password, name, office, phone) {
+    const d = await sbFetch('/auth/v1/signup', { method: 'POST', body: { email: email, password: password, data: { full_name: name, office: office, phone: phone || '' } } });
     if (d && d.access_token) this.save({ access_token: d.access_token, refresh_token: d.refresh_token, user: d.user, expires_at: Date.now() + (d.expires_in || 3600) * 1000 });
     return d;
   },
@@ -413,11 +413,21 @@ const cloud = {
   async updateProfile(patch) { return API.patch('profiles', 'id=eq.' + Auth.session.user.id, patch); },
   async team() { return API.rpc('office_overview', {}); },
   async invites() { return API.rpc('office_invites_list', {}); },
-  async setRole(userId, role) { return API.rpc('office_set_role', { p_user: userId, p_role: role }); },
-  async cancelInvite(email) { return API.rpc('office_cancel_invite', { p_email: email }); },
-  async renameOffice(name) { return API.rpc('office_rename', { p_name: name }); },
+  async setRole(userId, role) {
+    if (!state.office || !state.office.id) throw new Error('مفيش مكتب مرتبط بالحساب');
+    return API.patch('office_members', 'office_id=eq.' + state.office.id + '&user_id=eq.' + userId, { role: role });
+  },
+  async cancelInvite(email) { return this.cancelInviteEmail(email); },
+  async renameOffice(name) {
+    if (!state.office || !state.office.id) throw new Error('مفيش مكتب مرتبط بالحساب');
+    return API.patch('offices', 'id=eq.' + state.office.id, { name: name });
+  },
   async projects() { return API.get('projects', 'select=*&order=created_at.desc'); },
-  async createProject(o) { return API.rpc('create_project', { p_name: o.name, p_location: o.location || '', p_budget: num(o.budget) }); },
+  async createProject(o) {
+    if (!state.office || !state.office.id) throw new Error('مفيش مكتب مرتبط بالحساب');
+    const r = await API.post('projects', { office_id: state.office.id, name: o.name, location: o.location || '', budget: num(o.budget) });
+    return (r && r[0] && r[0].id) || null;
+  },
   async updateProject(id, p) { return API.patch('projects', 'id=eq.' + id, p); },
   async deleteProject(id) { return API.del('projects', 'id=eq.' + id); },
   async members(pid) {
@@ -426,10 +436,16 @@ const cloud = {
     const r = await API.get('office_members', 'select=user_id,role,profiles(full_name,email,phone)&office_id=eq.' + off);
     return (r || []).map(m => ({ user_id: m.user_id, role: m.role, full_name: (m.profiles && m.profiles.full_name) || '', email: (m.profiles && m.profiles.email) || '', phone: (m.profiles && m.profiles.phone) || '' }));
   },
-  async addMember(pid, email, role) { return API.rpc('office_invite', { p_email: email, p_role: role }); },
-  async addInvite(email, role) { return API.rpc('office_invite_upsert', { p_email: email, p_role: role }); },
-  async cancelInviteEmail(email) { return API.rpc('office_cancel_invite', { p_email: email }); },
-  async removeMember(pid, userId) { return API.rpc('office_remove', { p_user: userId }); },
+  async addMember(pid, email, role) { return cloudInvite(email, role); },
+  async addInvite(email, role) { return cloudInvite(email, role); },
+  async cancelInviteEmail(email) {
+    if (!state.office || !state.office.id) throw new Error('مفيش مكتب مرتبط بالحساب');
+    return API.del('office_invites', 'office_id=eq.' + state.office.id + '&email=eq.' + encodeURIComponent(String(email || '').trim().toLowerCase()));
+  },
+  async removeMember(pid, userId) {
+    if (!state.office || !state.office.id) throw new Error('مفيش مكتب مرتبط بالحساب');
+    return API.del('office_members', 'office_id=eq.' + state.office.id + '&user_id=eq.' + userId);
+  },
 
   async expenses(pid) { return API.get('expenses', 'select=*&project_id=eq.' + pid + '&order=spent_on.desc,created_at.desc'); },
   async addExpense(o) { return API.post('expenses', o); },
@@ -539,6 +555,21 @@ const local = {
   async mediaUrl(path) { return path || ''; }
 };
 
+/* ---------- الدعوة لعضو: كتابة مباشرة على جدول الدعوات (الـ RLS بتمنع غير صاحب المكتب) ---------- */
+async function cloudInvite(email, role) {
+  if (!state.office || !state.office.id) throw new Error('مفيش مكتب مرتبط بالحساب');
+  const em = String(email || '').trim().toLowerCase();
+  if (!validEmail(em)) throw new Error('اكتب إيميل صح');
+  if (['office', 'engineer', 'client', 'contractor'].indexOf(role) < 0) throw new Error('اختار دور للعضو');
+  let team = [], inv = [];
+  try { team = (await API.rpc('office_overview', {})) || []; } catch (e) {}
+  try { inv = (await API.rpc('office_invites_list', {})) || []; } catch (e) {}
+  if (team.some(m => String(m.email || '').toLowerCase() === em)) throw new Error('العضو ده موجود في المكتب بالفعل');
+  if (inv.some(i => String(i.email || '').toLowerCase() === em)) throw new Error('الدعوة دي موجودة بالفعل');
+  await API.post('office_invites', { office_id: state.office.id, email: em, role: role, invited_by: (Auth.session && Auth.session.user && Auth.session.user.id) || null });
+  return 'تمت الدعوة';
+}
+
 const S = () => (cloudOn() ? cloud : local);
 
 /* ---------- الدخول ---------- */
@@ -564,7 +595,7 @@ async function doSignUp(ident, password, name, office) {
   if (!name.trim()) throw new Error('اكتب اسمك');
   const em = isMail ? idf.toLowerCase() : phoneEmail(n);
   if (cloudOn()) {
-    const d = await Auth.signUp(em, password, name.trim(), office || '');
+    const d = await Auth.signUp(em, password, name.trim(), office || '', isMail ? '' : ('20' + n));
     if (!d || !d.access_token) { await Auth.signIn(em, password); }
   } else {
     const d = local.read();
@@ -848,15 +879,35 @@ async function officeExportAll() {
 }
 
 /* ---------- لوحة صاحب التطبيق (super admin) ---------- */
+async function adminOfficeProjects(officeId) {
+  const rows = await Promise.all([
+    API.get('projects', 'select=*&office_id=eq.' + officeId + '&order=created_at.desc'),
+    API.get('office_members', 'select=user_id&office_id=eq.' + officeId)
+  ]);
+  const n = (rows[1] || []).length;
+  return (rows[0] || []).map(pr => Object.assign({}, pr, { members: n }));
+}
+async function adminProjectData(projectId) {
+  const q = '&project_id=eq.' + projectId;
+  const rows = await Promise.all([
+    API.get('projects', 'select=*&id=eq.' + projectId),
+    API.get('expenses', 'select=*' + q + '&order=spent_on.desc'),
+    API.get('payment_certs', 'select=*' + q + '&order=created_at.desc'),
+    API.get('boq_items', 'select=*' + q + '&order=created_at.asc'),
+    API.get('snags', 'select=*' + q + '&order=created_at.desc'),
+    API.get('site_photos', 'select=*' + q + '&order=taken_on.desc')
+  ]);
+  return { project: (rows[0] && rows[0][0]) || null, expenses: rows[1] || [], certs: rows[2] || [], boq: rows[3] || [], snags: rows[4] || [], photos: rows[5] || [] };
+}
 async function loadAdmin(level, id) {
   const A = state.admin;
   try {
     if (level === 'o' && id) {
       A.projectData = null;
       A.office = (A.offices || []).filter(o => o.office_id === id)[0] || { office_id: id, name: '' };
-      A.projects = await API.rpc('admin_office_projects', { p_office: id });
+      A.projects = await adminOfficeProjects(id);
     } else if (level === 'p' && id) {
-      A.projectData = await API.rpc('admin_project_data', { p_project: id });
+      A.projectData = await adminProjectData(id);
     } else {
       A.office = null; A.projectData = null; A.projects = [];
       A.offices = await API.rpc('admin_offices', {});
@@ -1574,7 +1625,7 @@ function sheetMember() {
       <option value="engineer">مهندس</option><option value="office">مكتب فني</option>
       <option value="client">عميل</option><option value="contractor">مقاول</option>
     </select>
-    <div class="notice small" style="margin-top:10px">لازم يكون عامل حساب في التطبيق بنفس الإيميل ده الأول.</div>
+    <div class="notice small" style="margin-top:10px">أسرع طريقة: ضيفه من صفحة الفريق (اسم + إيميل + باسورد) والحساب بيتعمل على طول. الدعوة من هنا بتتفعّل لما يعمل حساب جديد بالإيميل ده.</div>
   </form>`);
 }
 
