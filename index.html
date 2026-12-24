@@ -221,6 +221,10 @@ const ERR_AR = [
   [/should be different from the old password|same as the old password/i, 'الباسورد الجديد لازم يكون مختلف عن القديم'],
   [/new password should be different/i, 'الباسورد الجديد لازم يكون مختلف عن القديم'],
   [/auth session missing|session_not_found/i, 'انتهت الجلسة، سجّل دخول تاني'],
+  [/bad phone or code/i, 'الرقم أو الكود غلط'],
+  [/no recovery code on this account/i, 'مفيش كود استعادة على الحساب ده — ادخل واعمل كود جديد من الإعدادات'],
+  [/too many attempts/i, 'محاولات كتير، استنى ربع ساعة وجرّب تاني'],
+  [/short password/i, 'الباسورد قصير'],
   [/database error saving new user/i, 'حصلت مشكلة في إنشاء الحساب، جرّب تاني'],
   [/database error/i, 'حصلت مشكلة في قاعدة البيانات، جرّب تاني']
 ];
@@ -727,19 +731,23 @@ function viewRecover() {
   return `<div class="card" style="margin-top:26px">
     <a href="#/login" class="backlink">→ رجوع للدخول</a>
     <h1>نسيت الباسورد</h1>
-    <div class="notice">
-      <b>الباسورد بيتغير من صاحب المكتب.</b><br>
-      كلم صاحب المكتب وهو يعمل لك باسورد جديد من شاشة الفريق في ثانية، وانت تدخل بيه وتغيّره بعد كده من إعدادات المكتب.
-    </div>
-    <details style="margin-top:14px">
-      <summary class="small muted" style="cursor:pointer">عندك إيميل حقيقي مسجل على حسابك؟</summary>
-      ${state.authErr ? `<div class="notice bad">${esc(state.authErr)}</div>` : ''}
-      ${state.recoverSent ? `<div class="notice ok">لو الإيميل ده مسجل عندنا، هيوصلك لينك إعادة تعيين خلال دقيقة. اللينك صالح لمدة ساعة. لو مش لقيته، بص في الـSpam.</div>` : ''}
+    <div class="notice">حدد باسورد جديد بكود الاستعادة اللي عملته وانت داخل. لو مش عامل كود، اعمل واحد من الإعدادات وانت داخل عادي.</div>
+    ${state.authErr ? `<div class="notice bad">${esc(state.authErr)}</div>` : ''}
+    ${state.recoverSent ? `<div class="notice ok">لو الإيميل ده مسجل عندنا، هيوصلك لينك إعادة تعيين خلال دقيقة. اللينك صالح لمدة ساعة. لو مش لقيته، بص في الـSpam.</div>` : ''}
+    <form data-form="recover-code" novalidate>
+      <label>رقم الموبايل</label><input name="phone" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx" required>
+      <label>كود الاستعادة</label><input name="code" dir="ltr" placeholder="XXXX-XXXX-XXXX" autocomplete="off" required>
+      <label>الباسورد الجديد</label><input name="password" type="password" dir="ltr" autocomplete="new-password" required>
+      <label>تأكيد الباسورد الجديد</label><input name="password2" type="password" dir="ltr" autocomplete="new-password" required>
+      <button class="btn block" style="margin-top:12px">غيّر الباسورد</button>
+    </form>
+    <details style="margin-top:16px">
+      <summary class="small muted" style="cursor:pointer">عندك إيميل حقيقي على حسابك؟ ابعت لينك إعادة تعيين</summary>
       <form data-form="recover" novalidate>
         <label>الإيميل</label><input name="email" type="email" autocomplete="email" dir="ltr" placeholder="you@example.com" required>
-        <button class="btn block" style="margin-top:12px">ابعت لينك إعادة التعيين</button>
+        <button class="btn ghost block" style="margin-top:10px">ابعت لينك إعادة التعيين</button>
       </form>
-      <div class="xs muted" style="margin-top:10px">الحسابات اللي بتتضاف بالرقم بس مالهاش إيميل، فمفيش لينك بيوصلها.</div>
+      <div class="xs muted" style="margin-top:10px">الحسابات اللي بتتضاف بالرقم بس مالهاش إيميل، فمفيش لينك بيوصلها — استخدم كود الاستعادة.</div>
     </details>
   </div>`;
 }
@@ -825,6 +833,13 @@ function viewOffice() {
     <h2>الجهاز ده</h2>
     <div class="small muted">لو الجهاز مش بتاعك، اقفل الجلسة من هنا.</div>
     <button class="btn danger sm" style="margin-top:10px" data-act="signout">خروج من هذا الجهاز</button>
+  </div>
+
+  <div class="card">
+    <h2>كود الاستعادة</h2>
+    <div class="small muted">كود بتحفظه عندك. لو نسيت الباسورد، تقدر تحدد واحد جديد بيه من شاشة «نسيت الباسورد» من غير ما تحتاج حد.</div>
+    <button class="btn ghost block" style="margin-top:10px" data-act="gen-recovery-code">اعمل كود جديد</button>
+    <div class="xs muted" style="margin-top:6px">كل مرة تعمل كود، الكود القديم بيتلغي.</div>
   </div>
 
   <div class="card">
@@ -1684,6 +1699,14 @@ async function act(name, id, el) {
     case 'new-boq': sheetBoq(); return;
     case 'new-snag': sheetSnag(); return;
     case 'new-photo': sheetPhoto(); return;
+    case 'gen-recovery-code': {
+      const code = await API.rpc('create_recovery_code', {});
+      openSheet('كود الاستعادة', `<div class="notice ok">احفظ الكود ده في مكان آمن. مش هيظهر تاني.</div>
+        <div class="card tight" style="margin-top:10px;padding:14px;text-align:center"><div style="font-size:20px;font-weight:700;letter-spacing:1.5px" dir="ltr">${esc(String(code || '').replace(/"/g, ''))}</div></div>
+        <div class="xs muted" style="margin-top:8px">لو نسيت الباسورد: شاشة «نسيت الباسورد» ← رقم موبايلك + الكود ده + باسورد جديد.</div>`,
+        '<button type="button" class="btn" data-act="close-sheet">تمام</button>');
+      return;
+    }
     case 'open-team': state.team = []; state.invites = []; go('#/team'); return;
     case 'set-role':
       await S().setRole(id, el.value);
@@ -1832,6 +1855,19 @@ document.addEventListener('submit', async (e) => {
         await S().addPhoto({ project_id: state.project.id, path: path, caption: v('caption'), taken_on: v('taken_on') || today(), created_by: state.profile.id });
       }
       closeSheet(); await afterChange('اترفعت ' + files.length + ' صورة'); return;
+    }
+    if (kind === 'recover-code') {
+      const ph = v('phone'), code = v('code').toUpperCase(), pass = v('password'), pass2 = v('password2');
+      if (!normPhone(ph)) throw new Error('اكتب رقم موبايل صح (01xxxxxxxxx)');
+      if (!code) throw new Error('اكتب كود الاستعادة');
+      if (pass.length < PW_MIN) throw new Error('الباسورد لازم ' + PW_MIN + ' حروف على الأقل');
+      if (pass !== pass2) throw new Error('الباسوردين مش متطابقين');
+      await API.rpc('reset_password_with_code', { p_phone: ph, p_code: code, p_new_password: pass });
+      state.authErr = '';
+      f.reset();
+      openSheet('الباسورد اتغير', '<div class="notice ok">تقدر تدخل دلوقتي بالباسورد الجديد.</div>',
+        '<a class="btn" href="#/login" data-act="close-sheet">دخول</a>');
+      return;
     }
     if (kind === 'recover') {
       const email = v('email').toLowerCase();
