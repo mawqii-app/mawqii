@@ -1,25 +1,76 @@
-/* سياسة التطبيقات — شكل زرار الإعدادات ولوحة الإعدادات (مشترك) */
-:root {
-  --pol-bg: #ffffff;
-  --pol-ink: #16211d;
-  --pol-line: #e4ded4;
-  --pol-soft: #f4f1ec;
-  --pol-accent: #0d4f4a;
-  --pol-gear-bottom: 74px;
-  --pol-gear-inline: 12px;
-  --pol-btn-bg: #ffffff;
-  --pol-btn-ink: #1b2a25;
-  --pol-btn-line: #e3ded4;
+/* سياسة التطبيقات ٢ — الشكل المشترك: زرار الإعدادات، لوحة «المظهر والتثبيت»،
+   لوحات الثيمات العشرة، حجم الخط، الكثافة، وسطر «مفيش نت».
+   الجزء اللي تحت الخط ده مشترك بين كل التطبيقات؛ اللي بعده خاص بكل تطبيق. */
+
+/* ---------- لوحات الثيمات ---------- */
+html[data-palette="daw"] {
+  --pal-bg: #f6f4f0; --pal-card: #ffffff; --pal-ink: #16211d; --pal-ink2: #5a6b66;
+  --pal-line: #e4ded4; --pal-soft: #efece6; --pal-accent: #1f5c4b; --pal-accent-ink: #ffffff;
 }
-html[data-theme="dark"] {
-  --pol-bg: #1a1f23;
-  --pol-ink: #eef2f0;
-  --pol-line: #2e383e;
-  --pol-soft: #232a2f;
-  --pol-accent: #7fc2ab;
-  --pol-btn-bg: #1f262b;
-  --pol-btn-ink: #e8eeeb;
-  --pol-btn-line: #33403f;
+html[data-palette="layl"] {
+  --pal-bg: #14181b; --pal-card: #1c2126; --pal-ink: #eef2f0; --pal-ink2: #a8b4b0;
+  --pal-line: #2b3238; --pal-soft: #222a2f; --pal-accent: #7fc2ab; --pal-accent-ink: #0b1512;
+}
+html[data-palette="waraq"] {
+  --pal-bg: #f5efe2; --pal-card: #fffdf6; --pal-ink: #3a3126; --pal-ink2: #6b5f4d;
+  --pal-line: #e3d8c0; --pal-soft: #efe6d2; --pal-accent: #8a5a2b; --pal-accent-ink: #fffdf6;
+}
+html[data-palette="hadea"] {
+  --pal-bg: #f2f4f6; --pal-card: #ffffff; --pal-ink: #1b2530; --pal-ink2: #5b6b7a;
+  --pal-line: #dfe5ea; --pal-soft: #e9eef2; --pal-accent: #3b6ea5; --pal-accent-ink: #ffffff;
+}
+html[data-palette="sage"] {
+  --pal-bg: #eef3ee; --pal-card: #ffffff; --pal-ink: #16261c; --pal-ink2: #55705e;
+  --pal-line: #d9e4da; --pal-soft: #e4eee6; --pal-accent: #2f7d4f; --pal-accent-ink: #ffffff;
+}
+html[data-palette="banaf"] {
+  --pal-bg: #f4f0f8; --pal-card: #ffffff; --pal-ink: #241a30; --pal-ink2: #67587a;
+  --pal-line: #e4dcea; --pal-soft: #ece5f2; --pal-accent: #6d3fb0; --pal-accent-ink: #ffffff;
+}
+html[data-palette="teen"] {
+  --pal-bg: #f7efe7; --pal-card: #fffdfb; --pal-ink: #2e211a; --pal-ink2: #6f5a4c;
+  --pal-line: #ecdccd; --pal-soft: #f2e6da; --pal-accent: #b45a2a; --pal-accent-ink: #fffdfb;
+}
+html[data-palette="nile"] {
+  --pal-bg: #0e1620; --pal-card: #16222e; --pal-ink: #e8f0f6; --pal-ink2: #9fb3c4;
+  --pal-line: #22303d; --pal-soft: #1a2734; --pal-accent: #38bdf8; --pal-accent-ink: #06121c;
+}
+html[data-palette="ghorub"] {
+  --pal-bg: #1a1218; --pal-card: #241a22; --pal-ink: #f6e9f0; --pal-ink2: #c0a3b2;
+  --pal-line: #3a2a34; --pal-soft: #2b1f28; --pal-accent: #f59e0b; --pal-accent-ink: #1a1218;
+}
+html[data-palette="tabayun"] {
+  --pal-bg: #ffffff; --pal-card: #ffffff; --pal-ink: #000000; --pal-ink2: #2b2b2b;
+  --pal-line: #000000; --pal-soft: #f0f0f0; --pal-accent: #000000; --pal-accent-ink: #ffffff;
+}
+
+/* ---------- حجم الخط ---------- */
+html { zoom: var(--pol-fs, 1); }
+@supports not (zoom: 1) {
+  html { font-size: calc(16px * var(--pol-fs, 1)); }
+}
+
+/* ---------- الكثافة ---------- */
+html[data-density="compact"] {
+  --pol-pad: .45em;
+  --pol-gap: .35rem;
+  --pol-row-pad: .35rem .5em;
+}
+html:not([data-density="compact"]) {
+  --pol-pad: .8em;
+  --pol-gap: .6rem;
+  --pol-row-pad: .7rem .75em;
+}
+
+/* ---------- زرار الإعدادات ---------- */
+:root {
+  --pol-bg: var(--pal-card, #ffffff);
+  --pol-ink: var(--pal-ink, #16211d);
+  --pol-line: var(--pal-line, #e4ded4);
+  --pol-soft: var(--pal-soft, #f4f1ec);
+  --pol-accent: var(--pal-accent, #1f5c4b);
+  --pol-gear-bottom: 84px;
+  --pol-gear-inline: 12px;
 }
 
 .pol-gear {
@@ -37,9 +88,9 @@ html[data-theme="dark"] {
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
-  background: var(--pol-btn-bg);
-  color: var(--pol-btn-ink);
-  border: 1px solid var(--pol-btn-line);
+  background: var(--pol-bg);
+  color: var(--pol-ink);
+  border: 1px solid var(--pol-line);
   box-shadow: 0 4px 14px rgba(0, 0, 0, .16);
   opacity: .9;
   font: inherit;
@@ -58,6 +109,7 @@ html[data-theme="dark"] {
   stroke-linejoin: round;
 }
 
+/* ---------- اللوحة ---------- */
 .pol-backdrop {
   position: fixed;
   inset: 0;
@@ -83,6 +135,7 @@ html[data-theme="dark"] {
   font-size: 15px;
   line-height: 1.5;
   text-align: start;
+  -webkit-overflow-scrolling: touch;
 }
 @media (min-width: 560px) {
   .pol-sheet {
@@ -125,11 +178,14 @@ html[data-theme="dark"] {
   opacity: .7;
   margin-bottom: 8px;
 }
+
+/* ---------- شرائح ---------- */
 .pol-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.pol-chips-tight { gap: 10px; }
 .pol-chip {
   flex: 1 1 0;
-  min-width: 84px;
-  padding: 11px 8px;
+  min-width: 72px;
+  padding: 10px 8px;
   border-radius: 12px;
   border: 1.5px solid var(--pol-line);
   background: var(--pol-soft);
@@ -141,10 +197,86 @@ html[data-theme="dark"] {
 .pol-chip.is-on {
   background: var(--pol-accent);
   border-color: var(--pol-accent);
-  color: #fff;
+  color: var(--pal-accent-ink, #fff);
 }
-html[data-theme="dark"] .pol-chip.is-on { color: #0b1512; }
+.pol-chip-wide { flex: 1 1 100%; }
+.pol-swatch-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  min-width: 66px;
+  font-size: 13px;
+}
+.pol-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, .18);
+}
+html[data-palette="daw"] .pol-dot, .pol-chip[data-theme-choice="daw"] .pol-dot { background: #f6f4f0; }
+html[data-palette="layl"] .pol-dot, .pol-chip[data-theme-choice="layl"] .pol-dot { background: #14181b; }
+.pol-chip[data-theme-choice="waraq"] .pol-dot { background: #f5efe2; }
+.pol-chip[data-theme-choice="hadea"] .pol-dot { background: #f2f4f6; }
+.pol-chip[data-theme-choice="sage"] .pol-dot { background: #eef3ee; }
+.pol-chip[data-theme-choice="banaf"] .pol-dot { background: #f4f0f8; }
+.pol-chip[data-theme-choice="teen"] .pol-dot { background: #f7efe7; }
+.pol-chip[data-theme-choice="nile"] .pol-dot { background: #0e1620; }
+.pol-chip[data-theme-choice="ghorub"] .pol-dot { background: #1a1218; }
+.pol-chip[data-theme-choice="tabayun"] .pol-dot { background: #ffffff; border-color: #000; }
 
+/* ---------- لون التمييز ---------- */
+.pol-accent-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--pol-line);
+  background: var(--pol-accent);
+  cursor: pointer;
+  padding: 0;
+}
+.pol-accent-default {
+  background: linear-gradient(135deg, var(--pal-soft), var(--pal-accent));
+}
+.pol-accent-dot.is-on { box-shadow: 0 0 0 3px var(--pol-accent); border-color: var(--pol-ink); }
+
+/* ---------- الأقسام ---------- */
+.pol-sections { display: grid; gap: 6px; }
+.pol-secrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--pol-row-pad);
+  border: 1px solid var(--pol-line);
+  border-radius: 10px;
+  background: var(--pol-soft);
+}
+.pol-seclab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 0;
+}
+.pol-seclab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pol-seclab input { width: 18px; height: 18px; accent-color: var(--pol-accent); }
+.pol-mini {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--pol-line);
+  background: var(--pol-bg);
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* ---------- التثبيت ---------- */
 .pol-install-btn {
   display: block;
   width: 100%;
@@ -152,12 +284,11 @@ html[data-theme="dark"] .pol-chip.is-on { color: #0b1512; }
   border: 0;
   border-radius: 12px;
   background: var(--pol-accent);
-  color: #fff;
+  color: var(--pal-accent-ink, #fff);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
 }
-html[data-theme="dark"] .pol-install-btn { color: #0b1512; }
 .pol-ok {
   display: inline-block;
   padding: 10px 12px;
@@ -186,6 +317,26 @@ html[data-theme="dark"] .pol-install-btn { color: #0b1512; }
   opacity: .6;
 }
 
+/* ---------- مفيش نت ---------- */
+.pol-offline {
+  position: fixed;
+  z-index: 9100;
+  inset-inline: 0;
+  top: 0;
+  padding: 8px 14px calc(8px + env(safe-area-inset-top, 0px));
+  background: #7a4b00;
+  color: #fff5e6;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+}
+
+/* ================= خاص بكل تطبيق تحت السطر ده ================= */
+
+
+/* ===== بلوك التطبيق الأصلي ===== */
 /* موقعي — الوضع الغامق */
 html[data-theme="dark"] {
   --bg: #0e1514;
@@ -242,3 +393,20 @@ html[data-theme="dark"] .toast { z-index: 9300; }
 @media (min-width: 640px) {
   :root { --pol-gear-bottom: 18px; }
 }
+
+/* ===== محوّل الثيمات والكثافة ===== */
+/* لوحات الثيمات → متغيرات موقعي */
+html[data-palette] {
+  --bg: var(--pal-bg); --card: var(--pal-card); --ink: var(--pal-ink); --muted: var(--pal-ink2);
+  --line: var(--pal-line); --brand: var(--pal-accent); --brand-2: var(--pal-accent);
+  --pol-bg: var(--pal-card); --pol-ink: var(--pal-ink); --pol-line: var(--pal-line);
+  --pol-soft: var(--pal-soft); --pol-accent: var(--pal-accent);
+  color-scheme: light;
+}
+html[data-palette="layl"], html[data-palette="nile"], html[data-palette="ghorub"] { color-scheme: dark; }
+html[data-palette] body { background: var(--pal-bg); color: var(--pal-ink); }
+html[data-palette] .card { background: var(--pal-card); }
+html[data-palette] .btn.primary { background: var(--pal-accent); color: var(--pal-accent-ink); }
+html[data-palette] .pol-chip.is-on { color: var(--pal-accent-ink); }
+html[data-density="compact"] .card { padding: 10px; }
+
