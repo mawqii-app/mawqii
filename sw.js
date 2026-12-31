@@ -1,6 +1,6 @@
 /* موقعي — Service Worker: يشتغل أوفلاين، والتحديثات بتوصل فعلًا */
-const CACHE = 'mawqii-v5';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'mawqii-v6';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './policy.css', './policy.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
